@@ -34,6 +34,13 @@ export function requireParams(v: unknown): CellValue[] {
   return v
 }
 
+/** A query tab's default schema: absent / null / '' = connection default; else a non-empty name (max 128). */
+export function optionalSchema(v: unknown): string | null {
+  if (v === undefined || v === null || v === '') return null
+  if (typeof v !== 'string' || v.length > 128) return invalid('schema must be a string of at most 128 characters')
+  return v
+}
+
 export function requireChangeset(v: unknown): StagedChangeset {
   if (!isObject(v)) return invalid('changeset must be an object')
   const schema = requireString(v['schema'], 'changeset.schema')

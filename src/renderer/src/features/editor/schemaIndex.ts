@@ -23,6 +23,7 @@ export class SchemaIndex {
   private readonly bySchema = new Map<string, IndexedTable[]>()
   private readonly byQualified = new Map<string, IndexedTable>()
   private readonly byName = new Map<string, IndexedTable[]>()
+  private readonly views = new Map<string, SchemaIndex>()
 
   constructor(readonly snapshot: SchemaSnapshot) {
     this.schemas = snapshot.schemas
@@ -74,6 +75,22 @@ export class SchemaIndex {
   visibleTables(): IndexedTable[] {
     const path = this.searchPath.length ? this.searchPath : ['public']
     return path.flatMap((s) => this.tablesIn(s))
+  }
+
+  /**
+   * A view of this index whose search_path starts with `schema` (a query tab's default
+   * schema), so unqualified names complete and resolve there first. Cheap: shares every
+   * map with this index, and views are cached per schema.
+   */
+  withDefaultSchema(schema: string | null | undefined): SchemaIndex {
+    if (!schema) return this
+    let view = this.views.get(schema)
+    if (!view) {
+      view = Object.create(this) as SchemaIndex
+      Object.defineProperty(view, 'searchPath', { value: [schema, ...this.searchPath.filter((s) => s !== schema)] })
+      this.views.set(schema, view)
+    }
+    return view
   }
 
   get tableCount(): number {

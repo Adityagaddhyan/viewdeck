@@ -135,7 +135,7 @@ export interface IpcContract {
   /** Server-enforced read-only toggle (ADR-003). */
   'db:setReadOnly': { request: SessionReq<{ readOnly: boolean }>; response: SessionInfo }
   /** Plan for one statement (ANALYZE runs inside a rolled-back transaction). */
-  'db:explain': { request: SessionReq<{ sql: string; analyze: boolean }>; response: ExplainResult }
+  'db:explain': { request: SessionReq<{ sql: string; analyze: boolean; schema?: string | null }>; response: ExplainResult }
   /** Latency probe for the status bar (SELECT 1 on a pool connection). */
   'db:ping': { request: SessionReq; response: { ms: number } }
   /** Cancels the query running in the editor (pg_cancel_backend). */
@@ -143,7 +143,7 @@ export interface IpcContract {
   /** Session-wide statement timeout in ms (0 = off). */
   'db:setStatementTimeout': { request: SessionReq<{ ms: number }>; response: SessionInfo }
   /** Runs SQL on the session's console client and records it in history. */
-  'db:executeQuery': { request: SessionReq<{ sql: string; params?: CellValue[] }>; response: QueryResult }
+  'db:executeQuery': { request: SessionReq<{ sql: string; params?: CellValue[]; schema?: string | null }>; response: QueryResult }
   'db:listSchemas': { request: SessionReq; response: SchemaInfo[] }
   'db:listTables': { request: SessionReq<{ schema: string }>; response: TableInfo[] }
   'db:getTableColumns': { request: SessionReq<{ schema: string; table: string }>; response: ColumnInfo[] }

@@ -1,5 +1,5 @@
 /**
- * Query tab: toolbar (Run, Explain, Star, Recent & starred), SQL editor (top)
+ * Query tab: toolbar (Run, Explain, Format, Star, default schema, Recent & starred), SQL editor (top)
  * and results or the plan view (bottom) with a draggable splitter, plus the
  * optional QueriesPanel on the right.
  */
@@ -21,6 +21,7 @@ import { schemaCache } from './schemaCache'
 import { SqlEditor, type SqlEditorHandle } from './SqlEditor'
 import { StarQueryDialog } from './StarQueryDialog'
 import { TimeoutPicker } from './TimeoutPicker'
+import { FormatMenu, SchemaPicker } from './QueryToolbarExtras'
 import { DangerConfirmDialog } from './DangerConfirmDialog'
 import { findDangers, type Danger } from './dangerGuard'
 import type { ScriptStep } from './scriptOutput'
@@ -28,7 +29,7 @@ import { splitStatements } from './statementAtCursor'
 
 const DDL = /^\s*(create|alter|drop|truncate|comment)\b/i
 
-export function QueryTab({ tabId, initialSql, active }: { tabId: string; initialSql: string; active: boolean }) {
+export function QueryTab({ tabId, initialSql, schema, active }: { tabId: string; initialSql: string; schema?: string; active: boolean }) {
   const session = useAppState((s) => s.session)
   const sessionId = session?.id ?? ''
   const [result, setResult] = useState<QueryResult | null>(null)
@@ -91,7 +92,7 @@ export function QueryTab({ tabId, initialSql, active }: { tabId: string; initial
     setExplaining(true)
     setError(null)
     try {
-      setPlan(await call('db:explain', { sessionId, sql, analyze }))
+      setPlan(await call('db:explain', { sessionId, sql, analyze, schema: schema ?? null }))
     } catch (err) {
       setPlan(null)
       setError(asAppError(err))
@@ -144,7 +145,7 @@ export function QueryTab({ tabId, initialSql, active }: { tabId: string; initial
       for (const stmt of stmts) {
         if (cancelledRef.current) break
         try {
-          const res = await call('db:executeQuery', { sessionId, sql: stmt.text })
+          const res = await call('db:executeQuery', { sessionId, sql: stmt.text, schema: schema ?? null })
           done.push({ sql: stmt.text, result: res, error: null })
           if (DDL.test(stmt.text)) ddl = true
         } catch (err) {
@@ -175,7 +176,7 @@ export function QueryTab({ tabId, initialSql, active }: { tabId: string; initial
     setElapsed(0)
     setError(null)
     try {
-      const res = await call('db:executeQuery', { sessionId, sql })
+      const res = await call('db:executeQuery', { sessionId, sql, schema: schema ?? null })
       setResult(res)
       if (DDL.test(sql)) {
         // Keep autocomplete and the explorer honest after CREATE/ALTER/DROP.
@@ -235,9 +236,12 @@ export function QueryTab({ tabId, initialSql, active }: { tabId: string; initial
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {/* Menu items run after the menu has closed and handed focus back, so the editor keeps it. */}
+        <FormatMenu onFormat={() => setTimeout(() => editorRef.current?.format())} onMinify={() => setTimeout(() => editorRef.current?.minify())} />
         <Button size="sm" variant="ghost" onClick={() => sqlRef.current.trim() && setStarSql(sqlRef.current)} disabled={!sessionId} title="Star this query">
           <Star /> Star
         </Button>
+        <SchemaPicker value={schema} onChange={(s) => actions.setQuerySchema(tabId, s)} />
         <div className="ml-auto" />
         <TimeoutPicker />
         <Button size="sm" variant={panelOpen ? 'secondary' : 'ghost'} onClick={() => setPanelOpen((o) => !o)} title="Recent & starred queries">
@@ -251,6 +255,7 @@ export function QueryTab({ tabId, initialSql, active }: { tabId: string; initial
               ref={editorRef}
               defaultValue={initialSql}
               focused={active}
+              schema={schema}
               onChange={(v) => {
                 sqlRef.current = v
                 actions.setQuerySql(tabId, v)

@@ -13,7 +13,7 @@ import type { RowSnapshot } from '@renderer/features/grid/compareRows'
 import { normalizeSplit, type SplitPanes } from './splitView'
 
 export type Tab =
-  | { id: string; kind: 'query'; title: string; sql: string }
+  | { id: string; kind: 'query'; title: string; sql: string; /** Default schema for unqualified names (search_path); unset = connection default. */ schema?: string }
   | {
       id: string
       kind: 'table'
@@ -245,6 +245,10 @@ export const actions = {
       const activeTabId = s.activeTabId === id ? (tabs[Math.max(0, idx - 1)]?.id ?? null) : s.activeTabId
       return { tabs, activeTabId }
     })
+  },
+  /** Sets a query tab's default schema (undefined = connection default). */
+  setQuerySchema(id: string, schema: string | undefined): void {
+    setState((s) => ({ tabs: s.tabs.map((t) => (t.id === id && t.kind === 'query' ? { ...t, schema } : t)) }))
   },
   setQuerySql(id: string, sql: string): void {
     // Not broadcast to listeners on every keystroke: the editor owns its text.

@@ -156,7 +156,8 @@ src/
                           schemaCache.ts (snapshot cache, persisted per connection), schemaIndex.ts
                           (sync lookups), suggestions.ts (pure suggestion builder), MiniSqlInput
                           (one-line Monaco with autocomplete), QueriesPanel (Recent / Starred),
-                          StarQueryDialog, TimeoutPicker, dangerGuard.ts (pure) + DangerConfirmDialog,
+                          StarQueryDialog, TimeoutPicker, QueryToolbarExtras (SchemaPicker: per-tab default
+                          schema → search_path; FormatMenu), sqlFormat.ts (pure: format via sql-formatter, minify), dangerGuard.ts (pure) + DangerConfirmDialog,
                           planTree.ts (pure EXPLAIN model) + PlanView (plan tree),
                           QueryResults (result tabs, Export, status), ResultToolbar + useResultFilter
                           (live client-side WHERE filter and ⌘F find over the loaded rows), ScriptOutputView (All tab
@@ -284,6 +285,7 @@ Path aliases: `@shared/*` → `src/shared/*` (all bundles), `@renderer/*` →
 | `Cmd/Ctrl+S` | Review staged grid changes (SQL diff drawer) | `TableTab` (`useHotkey`, active tab only) |
 | `Cmd/Ctrl+T` | New query tab | `App.tsx` |
 | `Cmd/Ctrl+F` | Table tab: focus the filter bar (`Enter` applies, `Esc` clears). Query tab: find in results (`Enter` / `Shift+Enter` next / previous, `Esc` clears); inside the SQL editor it is Monaco's VS Code-style Find (the arrow opens Replace; `Cmd/Ctrl+Alt+F` opens Find + Replace). Cell inspector: find in the value | `TableTab` / `QueryTab` (`useHotkey`, active tab only) |
+| `Shift+Alt+F` | Format the SQL (selection, or all); right-click also has Minify | Monaco format provider (`monacoSetup.ts`) |
 | `Cmd/Ctrl+,` | Settings | `App.tsx` + menu |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous workspace tab (literal Ctrl on every OS) | `App.tsx` (`useHotkey('ctrl+tab')`) |
 | Arrows, `Tab`, `Home`/`End`, `Cmd+↑/↓` | Move the grid cell cursor; `Shift` extends row selection; `Cmd+A` selects all rows | `useGridSelection` |

@@ -249,6 +249,19 @@ describe.skipIf(!enabled)('PostgresDriver (integration)', () => {
     expect((await driver.executeQuery('SELECT 2')).rows[0]?.[0]).toBe(2)
   })
 
+  it('a query tab default schema resolves unqualified names (search_path), and only for that tab', async () => {
+    const q = 'SELECT count(*)::int AS n FROM "Orders"'
+    expect((await driver.executeQuery(q, [], { schema: 'vd_test' })).rows[0]?.[0]).toBeGreaterThan(0)
+    // Another tab with the connection default: back to the normal search_path.
+    await expect(driver.executeQuery(q, [], { schema: null })).rejects.toMatchObject({ appError: { code: 'DB_QUERY_FAILED' } })
+    expect((await driver.executeQuery('SHOW search_path', [], { schema: 'vd_test' })).rows[0]?.[0]).toBe('vd_test, "$user", public')
+    // A quoted / odd schema name is passed as data, never spliced into SQL.
+    expect((await driver.executeQuery('SHOW search_path', [], { schema: 'we"ird; drop' })).rows[0]?.[0]).toBe('"we""ird; drop", "$user", public')
+    const plan = await driver.explain(q, { analyze: false, schema: 'vd_test' })
+    expect(JSON.stringify(plan)).toContain('Orders')
+    await driver.executeQuery('SELECT 1', [], { schema: null })
+  })
+
   it('a socket error on a checked-out pool client (VPN drop: read ETIMEDOUT) does not crash the main process', async () => {
     // pg-pool only listens for 'error' on IDLE clients. Without the driver's own listener, emitting
     // 'error' on a checked-out client throws (an uncaught exception in Electron's main process).

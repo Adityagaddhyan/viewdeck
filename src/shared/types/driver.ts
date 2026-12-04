@@ -256,6 +256,16 @@ export interface CommitResult {
 }
 
 /**
+ * Per-run options from a query tab. `schema` is the tab's default schema: unqualified
+ * names resolve there first (Postgres: search_path = schema, "$user", public), so
+ * `select * from agencies` works without `treasury.`. Omitted / null = the
+ * connection's own default search_path.
+ */
+export interface RunOptions {
+  schema?: string | null
+}
+
+/**
  * Implemented once per engine. Instances are stateful (they own a pool) and
  * live in the main process only.
  */
@@ -275,12 +285,13 @@ export interface DatabaseDriver {
    * Query plan for ONE statement. `analyze` executes it inside a transaction
    * that is always rolled back, so writes never persist.
    */
-  explain(sql: string, opts: { analyze: boolean }): Promise<ExplainResult>
+  explain(sql: string, opts: { analyze: boolean } & RunOptions): Promise<ExplainResult>
   /** Round-trip latency in ms using a pool connection (never queues behind the editor's query). */
   ping(): Promise<number>
   /** Cancels the query running on the editor connection. Resolves false if nothing was running. */
   cancelQuery(): Promise<boolean>
-  executeQuery(sql: string, params?: CellValue[]): Promise<QueryResult>
+  /** Runs editor SQL on the pinned console connection. `opts.schema`: see RunOptions. */
+  executeQuery(sql: string, params?: CellValue[], opts?: RunOptions): Promise<QueryResult>
   listSchemas(): Promise<SchemaInfo[]>
   listTables(schema: string): Promise<TableInfo[]>
   getTableColumns(schema: string, table: string): Promise<ColumnInfo[]>

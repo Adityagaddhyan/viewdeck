@@ -116,8 +116,8 @@ sequenceDiagram
 | `db:disconnect` | `{ sessionId }` | `void` | `dbHandlers.ts` → SessionManager |
 | `db:listSessions` | `void` | `SessionInfo[]` | `dbHandlers.ts` |
 | `db:setReadOnly` | `{ sessionId, readOnly }` | `SessionInfo` | `dbHandlers.ts` → driver.setReadOnly |
-| `db:executeQuery` | `{ sessionId, sql, params? }` | `QueryResult` | `dbHandlers.ts` → driver (+ history) |
-| `db:explain` | `{ sessionId, sql, analyze }` | `ExplainResult` | `dbHandlers.ts` → driver.explain (`explain.ts`: named statement, ANALYZE inside BEGIN … ROLLBACK) |
+| `db:executeQuery` | `{ sessionId, sql, params?, schema? }` | `QueryResult` | `dbHandlers.ts` → driver (+ history). `schema` = the tab's default schema (search_path, synced on the console client) |
+| `db:explain` | `{ sessionId, sql, analyze, schema? }` | `ExplainResult` | `dbHandlers.ts` → driver.explain (`explain.ts`: named statement, ANALYZE inside BEGIN … ROLLBACK) |
 | `db:ping` | `{ sessionId }` | `{ ms }` | `dbHandlers.ts` → driver.ping (SELECT 1 on a pool connection) |
 | `db:cancelQuery` | `{ sessionId }` | `{ cancelled }` | `dbHandlers.ts` → driver.cancelQuery (pg_cancel_backend on the console pid, via another connection) |
 | `db:setStatementTimeout` | `{ sessionId, ms }` | `SessionInfo` | `dbHandlers.ts` → SessionManager → driver (applied at next checkout) |

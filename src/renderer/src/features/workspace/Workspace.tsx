@@ -176,7 +176,7 @@ export function Workspace() {
                 onMouseDownCapture={() => pane && t.id !== activeTabId && actions.activateTab(t.id)}
               >
                 {t.kind === 'query' ? (
-                  <QueryTab tabId={t.id} initialSql={t.sql} active={t.id === activeTabId} />
+                  <QueryTab tabId={t.id} initialSql={t.sql} schema={t.schema} active={t.id === activeTabId} />
                 ) : t.kind === 'diagram' ? (
                   <DiagramTab schema={t.schema} active={t.id === activeTabId} focusRequest={t.focusRequest} />
                 ) : (

@@ -1,17 +1,28 @@
 /**
  * Monaco SQL editor. Cmd/Ctrl+Enter runs the selection, or the statement under
  * the cursor if nothing is selected (statementAtCursor.ts), and briefly
- * highlights what ran.
+ * highlights what ran. Format (⇧⌥F, selection or whole text) and Minify are undoable edits.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import Editor, { type OnMount } from '@monaco-editor/react'
 import type * as Monaco from 'monaco-editor'
-import { SQL_LANGUAGE, setupMonaco } from './monacoSetup'
+import { SQL_LANGUAGE, setModelSchema, setupMonaco } from './monacoSetup'
+import { minifySql } from './sqlFormat'
 import { actions, useAppState } from '@renderer/lib/store'
 import { useMonacoTheme } from '@renderer/lib/theme'
 import { statementAtCursor } from './statementAtCursor'
 
 setupMonaco()
+
+/** Minifies the selection, or the whole text, as one undoable edit. */
+function minifyIn(editor: Monaco.editor.IStandaloneCodeEditor): void {
+  const model = editor.getModel()
+  if (!model) return
+  const sel = editor.getSelection()
+  const range = sel && !sel.isEmpty() ? sel : model.getFullModelRange()
+  editor.executeEdits('viewdeck', [{ range, text: minifySql(model.getValueInRange(range)) }])
+  editor.pushUndoStop()
+}
 
 /** Imperative API for panels (recent / starred queries) that load SQL into the editor. */
 export interface SqlEditorHandle {
@@ -28,6 +39,10 @@ export interface SqlEditorHandle {
   runStatement: () => void
   /** Same as Cmd+E / Cmd+Shift+E: EXPLAIN the selection or statement at the cursor. */
   explainStatement: (analyze: boolean) => void
+  /** Pretty-prints the selection, or the whole text (⇧⌥F). */
+  format: () => void
+  /** Puts the selection, or the whole text, on one line. */
+  minify: () => void
 }
 
 export const SqlEditor = forwardRef<
@@ -39,8 +54,10 @@ export const SqlEditor = forwardRef<
     onRun: (sql: string, offset: number) => void
     onExplain?: (sql: string, analyze: boolean) => void
     focused: boolean
+    /** The tab's default schema, so autocomplete resolves unqualified names there first. */
+    schema?: string
   }
->(function SqlEditor({ defaultValue, onChange, onRun, onExplain, focused }, ref) {
+>(function SqlEditor({ defaultValue, onChange, onRun, onExplain, focused, schema }, ref) {
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null)
   const monacoTheme = useMonacoTheme()
   const fontSize = useAppState((s) => s.settings.editorFontSize)
@@ -87,6 +104,18 @@ export const SqlEditor = forwardRef<
         ed.revealPositionInCenterIfOutsideViewport(pos)
       },
       runStatement: () => runStatementRef.current?.(),
+      format: () => {
+        const ed = editorRef.current
+        if (!ed) return
+        const sel = ed.getSelection()
+        void ed.getAction(sel && !sel.isEmpty() ? 'editor.action.formatSelection' : 'editor.action.formatDocument')?.run()
+        ed.focus()
+      },
+      minify: () => {
+        const ed = editorRef.current
+        if (ed) minifyIn(ed)
+        ed?.focus()
+      },
       explainStatement: (analyze) => explainRef.current?.(analyze),
       clearErrors: () => {
         const model = editorRef.current?.getModel()
@@ -103,6 +132,12 @@ export const SqlEditor = forwardRef<
   useEffect(() => {
     if (focused) editorRef.current?.focus()
   }, [focused])
+  const schemaRef = useRef(schema)
+  schemaRef.current = schema
+  useEffect(() => {
+    const model = editorRef.current?.getModel()
+    if (model) setModelSchema(model, schema)
+  }, [schema])
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor
@@ -111,6 +146,11 @@ export const SqlEditor = forwardRef<
       const model = editor.getModel()
       if (model) monaco.editor.setModelMarkers(model, 'viewdeck', [])
     })
+    const model0 = editor.getModel()
+    if (model0) {
+      setModelSchema(model0, schemaRef.current)
+      model0.onWillDispose(() => setModelSchema(model0, null))
+    }
     editor.focus()
     let decorations: Monaco.editor.IEditorDecorationsCollection | null = null
 
@@ -181,6 +221,12 @@ export const SqlEditor = forwardRef<
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyE],
       contextMenuGroupId: 'navigation',
       run: () => explain(true)
+    })
+    editor.addAction({
+      id: 'viewdeck.minify',
+      label: 'Minify SQL (one line)',
+      contextMenuGroupId: '1_modification',
+      run: () => minifyIn(editor)
     })
     editor.addAction({
       id: 'viewdeck.run',

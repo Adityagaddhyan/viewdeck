@@ -26,6 +26,7 @@ import type {
   ForeignKeyInfo,
   PreparedStatement,
   QueryResult,
+  RunOptions,
   SchemaInfo,
   SchemaObjects,
   SchemaSnapshot,
@@ -76,6 +77,9 @@ export function guardPool<P extends PgPoolLike>(pool: P): P {
 
 export { MAX_RESULT_ROWS } from './catalog'
 
+/** Tab default schema first, then the usual defaults. quote_ident keeps any schema name safe. */
+const SET_SCHEMA_SQL = `SELECT set_config('search_path', quote_ident($1) || ', "$user", public', false)`
+
 export class PostgresDriver implements DatabaseDriver {
   readonly engine = 'postgres' as const
   readonly capabilities: DriverCapabilities = {
@@ -94,6 +98,8 @@ export class PostgresDriver implements DatabaseDriver {
   /** Backend pid of the console client, for pg_cancel_backend. */
   private consolePid: number | null = null
   private consoleBusy = false
+  /** Default schema last applied to the console client's search_path (null = connection default). */
+  private consoleSchema: string | null = null
   private typeNames = new Map<number, string>()
   private ctx: PgErrorContext = { iam: false, user: '', host: '' }
 
@@ -129,11 +135,20 @@ export class PostgresDriver implements DatabaseDriver {
     this.timeout.ms = ms
   }
 
-  async explain(sql: string, { analyze }: { analyze: boolean }): Promise<ExplainResult> {
+  async explain(sql: string, { analyze, schema }: { analyze: boolean } & RunOptions): Promise<ExplainResult> {
     if (this.ro.enabled && READ_WRITE_ESCAPE.test(sql)) {
       throw new AppErrorException({ code: 'DB_READ_ONLY', message: 'Changing transaction read/write mode is blocked while the session is locked.' })
     }
-    return this.withClient((c) => runExplain(c, sql, analyze))
+    return this.withClient(async (c) => {
+      if (!schema) return runExplain(c, sql, analyze)
+      // A pool client is shared: set the tab's search_path for this plan only, then put it back.
+      await c.query(SET_SCHEMA_SQL, [schema])
+      try {
+        return await runExplain(c, sql, analyze)
+      } finally {
+        await c.query('RESET search_path')
+      }
+    })
   }
 
   async ping(): Promise<number> {
@@ -174,7 +189,7 @@ export class PostgresDriver implements DatabaseDriver {
     if (this.consoleClient) await this.ro.sync(this.consoleClient)
   }
 
-  async executeQuery(sql: string, params: CellValue[] = []): Promise<QueryResult> {
+  async executeQuery(sql: string, params: CellValue[] = [], opts: RunOptions = {}): Promise<QueryResult> {
     if (this.ro.enabled && READ_WRITE_ESCAPE.test(sql)) {
       throw new AppErrorException({
         code: 'DB_READ_ONLY',
@@ -184,6 +199,7 @@ export class PostgresDriver implements DatabaseDriver {
     }
     return withPgErrors(this.ctx, async () => {
       const client = await this.getConsoleClient()
+      await this.syncConsoleSchema(client, opts.schema ?? null)
       this.consoleBusy = true
       const started = performance.now()
       let raw: pg.QueryArrayResult | pg.QueryArrayResult[]
@@ -340,6 +356,19 @@ export class PostgresDriver implements DatabaseDriver {
     this.consoleClient?.release(true)
     this.consoleClient = null
     this.consolePid = null
+    this.consoleSchema = null
+  }
+
+  /**
+   * Query tabs share one console client, so each run brings search_path to its tab's
+   * schema, only when that differs from the last one applied (a SET search_path the user
+   * typed in the same tab survives). The schema is a bound parameter, quoted by Postgres.
+   */
+  private async syncConsoleSchema(client: pg.PoolClient, schema: string | null): Promise<void> {
+    if (schema === this.consoleSchema) return
+    if (schema) await client.query(SET_SCHEMA_SQL, [schema])
+    else await client.query('RESET search_path')
+    this.consoleSchema = schema
   }
 
   private async loadTypeNames(): Promise<void> {

@@ -4,7 +4,7 @@ import { AppErrorException } from '../toAppError'
 import { getServices } from '../../services'
 import { registerHandler } from '../registry'
 import { requireString } from '../validate'
-import { requireChangeset, requireConnectionInput, requireParams } from '../validateDb'
+import { optionalSchema, requireChangeset, requireConnectionInput, requireParams } from '../validateDb'
 import { MAX_FILTER_LENGTH } from '../../drivers/postgres/browseSql'
 
 const sid = (req: { sessionId?: unknown } | undefined): string => requireString(req?.sessionId, 'sessionId')
@@ -60,9 +60,10 @@ export function registerDbHandlers(): void {
     const sessionId = sid(req)
     const sql = requireSql(req?.sql)
     const params = requireParams(req?.params)
+    const schema = optionalSchema(req?.schema)
     const connectionId = s.sessions.info(sessionId).connectionId
     try {
-      const result = await s.sessions.driver(sessionId).executeQuery(sql, params)
+      const result = await s.sessions.driver(sessionId).executeQuery(sql, params, { schema })
       s.store.history.add({ connectionId, sql, durationMs: result.durationMs, rowCount: result.rowCount, error: null })
       return result
     } catch (err) {
@@ -72,7 +73,7 @@ export function registerDbHandlers(): void {
     }
   })
 
-  registerHandler('db:explain', (req) => s.sessions.driver(sid(req)).explain(requireSql(req?.sql), { analyze: req?.analyze === true }))
+  registerHandler('db:explain', (req) => s.sessions.driver(sid(req)).explain(requireSql(req?.sql), { analyze: req?.analyze === true, schema: optionalSchema(req?.schema) }))
   registerHandler('db:ping', async (req) => ({ ms: await s.sessions.driver(sid(req)).ping() }))
   registerHandler('db:cancelQuery', async (req) => ({ cancelled: await s.sessions.driver(sid(req)).cancelQuery() }))
   registerHandler('db:setStatementTimeout', (req) =>

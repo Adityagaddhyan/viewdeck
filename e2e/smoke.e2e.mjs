@@ -468,6 +468,40 @@ try {
   await page.keyboard.press('Escape')
   step('SQL editor: Cmd+F find, arrow opens Replace, Replace All; Cmd+Alt+F opens find & replace')
 
+  // 4i3b3. Tab default schema (unqualified names resolve there) + Format / Minify.
+  const editorText = async () => (await q.locator('.monaco-editor .view-lines').first().innerText()).replace(/\u00a0/g, ' ')
+  const waitEditor = async (test) => {
+    for (let i = 0; i < 50 && !test(await editorText()); i++) await page.waitForTimeout(100)
+    return editorText()
+  }
+  await q.locator('.monaco-editor').first().click()
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.type('create schema if not exists e2e_side; create table if not exists e2e_side.widgets as select 7 as id')
+  await q.getByRole('button', { name: /^Run/ }).click()
+  await q.getByRole('button', { name: /^2 / }).waitFor()
+  await q.getByTestId('schema-picker').click()
+  await page.getByLabel('Filter schemas').fill('e2e_s')
+  await page.getByRole('menuitem', { name: 'e2e_side' }).click()
+  await q.getByTestId('schema-picker').filter({ hasText: 'e2e_side' }).waitFor()
+  await q.locator('.monaco-editor').first().click()
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.type('select   id from widgets   where id > 0')
+  await page.keyboard.press(`${mod}+Enter`)
+  await q.locator('[data-cell]').getByText('7', { exact: true }).waitFor()
+  await q.getByRole('button', { name: /^Format/ }).click()
+  await page.getByRole('menuitem', { name: /Format SQL/ }).click()
+  assert.deepEqual((await waitEditor((t) => t.includes('\nWHERE\n'))).split('\n').map((l) => l.trimEnd()), ['SELECT', '  id', 'FROM', '  widgets', 'WHERE', '  id > 0'])
+  await shot(page, '04i3b3-schema-format')
+  await q.getByRole('button', { name: /^Format/ }).click()
+  await page.getByRole('menuitem', { name: /Minify/ }).click()
+  assert.equal((await waitEditor((t) => !t.includes('\n'))).trim(), 'SELECT id FROM widgets WHERE id>0')
+  await page.keyboard.press(`${mod}+z`) // undo the minify
+  assert.ok((await waitEditor((t) => t.startsWith('SELECT\n'))).startsWith('SELECT\n'))
+  await q.getByTestId('schema-picker').click()
+  await page.getByRole('menuitem', { name: /Connection default/ }).click()
+  await q.getByTestId('schema-picker').filter({ hasText: '(default)' }).waitFor()
+  step('tab default schema resolves unqualified tables; Format pretty-prints, Minify one-lines, both undoable')
+
   // 4i3c. Result filter (live client-side WHERE; invalid = no filter) and Cmd+F find in results.
   await q.locator('.monaco-editor').first().click()
   await page.keyboard.press(`${mod}+a`)

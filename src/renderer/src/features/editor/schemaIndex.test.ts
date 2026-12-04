@@ -30,4 +30,16 @@ describe('SchemaIndex', () => {
     expect(idx.visibleTables().map((t) => `${t.schema}.${t.name}`)).toEqual(['billing.orders', 'billing.Customer', 'public.orders'])
     expect(idx.tableCount).toBe(4)
   })
+
+  it('withDefaultSchema puts a tab schema first in the search path without copying the index', () => {
+    const idx = new SchemaIndex(snap)
+    const view = idx.withDefaultSchema('public')
+    expect(view.searchPath).toEqual(['public', 'billing'])
+    expect(idx.searchPath).toEqual(['billing', 'public'])
+    expect(view.tableCount).toBe(idx.tableCount)
+    expect(view.resolve(null, 'orders')?.schema).toBe('public')
+    expect(view.visibleTables()[0]?.schema).toBe('public')
+    expect(idx.withDefaultSchema('public')).toBe(view)
+    expect(idx.withDefaultSchema(null)).toBe(idx)
+  })
 })
