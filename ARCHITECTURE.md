@@ -330,7 +330,13 @@ flowchart TD
   Incomplete or invalid input shows every row, marked "not applied", never an error. The
   filter text survives re-runs. **Find** (⌘F, unless focus is in the SQL editor) highlights
   matching cells and cycles through them with Enter (`useResultFilter`,
-  `DataGrid.highlight` / `focusCell`). Export copies TSV, CSV, JSON or
+  `DataGrid.highlight` / `focusCell`). A **Grid / Transposed / JSON** switcher next to
+  Export picks how the selected result is shown (kept across runs in the tab). Transposed
+  (`TransposedView`) puts one line per column and one column per row, single-line cells,
+  for wide results; JSON (`JsonResultView`) shows the rows as an array of objects with
+  json/jsonb embedded. Both read the filtered rows and cap what they render
+  (`resultViews.ts`, pure: 200 rows transposed, 1,000 as JSON; Copy JSON copies all).
+  ⌘F switches back to the grid. Export copies TSV, CSV, JSON or
   Markdown, or saves CSV or JSON via `app:saveFile`. A SQL error's Postgres `position`
   (`AppError.context.position`) is mapped to the run's offset in the document and
   underlined (`SqlEditor.markError`). The marker clears on the next edit or run.
@@ -548,6 +554,7 @@ real accelerator: it closes the active tab, or the window when no tabs are left.
 | DataGrid, TableTab, staged edits, SQL diff drawer, FilterBar, TableInfoDrawer | `src/renderer/src/features/grid/` | ✅ |
 | Table browse SQL, table details + DDL | `src/main/drivers/postgres/browseSql.ts`, `tableDetails.ts`, `tableDdl.ts` | ✅ |
 | EXPLAIN (driver + plan tree UI) | `src/main/drivers/postgres/explain.ts`, `src/renderer/src/features/editor/planTree.ts`, `PlanView.tsx` | ✅ |
+| Query result views (Grid / Transposed / JSON) | `src/renderer/src/features/editor/resultViews.ts`, `TransposedView.tsx`, `JsonResultView.tsx` | ✅ |
 | Command palette (+ fuzzy matcher) | `src/renderer/src/features/palette/` | ✅ |
 | ErrorBanner, ErrorBoundary | `src/renderer/src/components/` | ✅ |
 | Missing-tool remediation | `src/main/aws/remediation.ts` | ✅ |

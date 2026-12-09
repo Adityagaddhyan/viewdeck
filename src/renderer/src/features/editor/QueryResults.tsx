@@ -3,11 +3,15 @@
  * while running), Export menu (copy as TSV / CSV / JSON / Markdown, save CSV /
  * JSON), error banner, and the read-only results grid.
  *
+ * A Grid / Transposed / JSON switcher (next to Export) picks how the selected
+ * result is shown; the mode is kept across runs while the tab is open. Every
+ * view shows the rows the result filter lets through.
+ *
  * A multi-statement run ("Run all") passes `steps`: the strip then shows an
  * **All** tab (every statement's SQL and output stacked like a terminal, see
  * ScriptOutputView) plus one tab per statement, and "Copy all" copies them all.
  */
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import type { QueryResult } from '@shared/types/driver'
 import type { AppError } from '@shared/types/result'
@@ -26,6 +30,9 @@ import { CopyAllMenu, ScriptOutputView } from './ScriptOutputView'
 import type { ScriptStep } from './scriptOutput'
 import { ResultToolbar, type ResultToolbarHandle } from './ResultToolbar'
 import { useResultFilter } from './useResultFilter'
+import { JsonResultView } from './JsonResultView'
+import { TransposedView } from './TransposedView'
+import { RESULT_VIEW_MODES, type ResultViewMode } from './resultViews'
 
 /** Imperative handle: ⌘F from the query tab focuses find-in-results. */
 export interface QueryResultsHandle {
@@ -47,6 +54,7 @@ export const QueryResults = forwardRef<QueryResultsHandle, {
   onRetry: () => void
 }>(function QueryResults({ result, steps, total, running, elapsed, error, onRetry }, ref) {
   const [active, setActive] = useState(ALL)
+  const [mode, setMode] = useState<ResultViewMode>('grid')
   // Back to All whenever a new run starts (steps reset to null or []).
   useEffect(() => setActive(ALL), [!steps || steps.length === 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const step = steps && active !== ALL ? (steps[active] ?? null) : null
@@ -55,10 +63,12 @@ export const QueryResults = forwardRef<QueryResultsHandle, {
   const view = useResultFilter(res)
   const rows = view.rows
   /** What Export copies / saves: the filtered rows when a filter is applied. */
-  const exportRows = view.applied ? rows.map((r) => r.values) : (res?.rows ?? [])
+  const exportRows = useMemo(() => (view.applied ? rows.map((r) => r.values) : (res?.rows ?? [])), [view.applied, rows, res])
   const toolbarRef = useRef<ResultToolbarHandle>(null)
   useImperativeHandle(ref, () => ({
     focusFind: () => {
+      // Find highlights grid cells, so ⌘F brings the grid back.
+      setMode('grid')
       if (steps && active === ALL) {
         // The All view is plain text: jump to the first result grid, then find there.
         const first = steps.findIndex((s) => (s.result?.fields.length ?? 0) > 0)
@@ -106,10 +116,11 @@ export const QueryResults = forwardRef<QueryResultsHandle, {
             <span>{res.fields.length > 0 ? `${res.rows.length.toLocaleString()} rows` : `${res.rowCount.toLocaleString()} rows affected`}</span>
             <span>· {res.durationMs} ms</span>
             {res.truncated && <Badge tone="amber">truncated to {res.rows.length.toLocaleString()}</Badge>}
+            {res.fields.length > 0 && <ViewSwitcher mode={mode} onMode={setMode} className={cn(!steps && 'ml-auto')} />}
             {res.fields.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="ghost" className={cn('h-6', !steps && 'ml-auto')}>
+                  <Button size="sm" variant="ghost" className="h-6">
                     <Download /> Export
                   </Button>
                 </DropdownMenuTrigger>
@@ -156,7 +167,12 @@ export const QueryResults = forwardRef<QueryResultsHandle, {
           <ScriptOutputView steps={steps} />
         ) : (
           res &&
-          res.fields.length > 0 && (
+          res.fields.length > 0 &&
+          (mode === 'transposed' ? (
+            <TransposedView fields={res.fields} rows={exportRows} emptyText={view.applied ? 'No rows match the filter' : 'Query returned no rows'} />
+          ) : mode === 'json' ? (
+            <JsonResultView fields={res.fields} rows={exportRows} />
+          ) : (
             <DataGrid
               fields={res.fields}
               rows={rows}
@@ -164,9 +180,28 @@ export const QueryResults = forwardRef<QueryResultsHandle, {
               focusCell={view.focusCell}
               emptyText={view.applied ? 'No rows match the filter' : 'Query returned no rows'}
             />
-          )
+          ))
         )}
       </div>
     </div>
   )
 })
+
+/** Segmented Grid / Transposed / JSON control in the results status line. */
+function ViewSwitcher({ mode, onMode, className }: { mode: ResultViewMode; onMode: (m: ResultViewMode) => void; className?: string }) {
+  return (
+    <div role="group" aria-label="Result view" className={cn('flex h-6 shrink-0 items-center rounded-md border p-px', className)}>
+      {RESULT_VIEW_MODES.map((m) => (
+        <button
+          key={m.mode}
+          type="button"
+          aria-pressed={mode === m.mode}
+          onClick={() => onMode(m.mode)}
+          className={cn('h-full rounded-[5px] px-2 text-[11px]', mode === m.mode ? 'bg-accent font-medium text-foreground' : 'hover:text-foreground')}
+        >
+          {m.label}
+        </button>
+      ))}
+    </div>
+  )
+}
