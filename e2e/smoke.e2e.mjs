@@ -54,6 +54,8 @@ const app = await electron.launch({
     ...process.env,
     VIEWDECK_USER_DATA: userData,
     VIEWDECK_E2E: '1',
+    // Off screen by default: no window, no focus stealing, no Dock icon. E2E_SHOW=1 to watch it.
+    VIEWDECK_E2E_HIDDEN: process.env.E2E_SHOW === '1' ? '0' : '1',
     ELECTRON_RENDERER_URL: '',
     AWS_CONFIG_FILE: join(awsDir, 'config'),
     AWS_SHARED_CREDENTIALS_FILE: join(awsDir, 'credentials'),
@@ -211,8 +213,9 @@ try {
   await page.keyboard.press('Escape')
   step('table info shows stats, indexes and reconstructed DDL')
 
-  // 4c. Copy cell / row via keyboard and context menu (real OS clipboard).
-  const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+  // 4c. Copy cell / row via keyboard and context menu. In e2e mode the app copies into a
+  // private in-memory clipboard (appHandlers.ts), so the user's real clipboard is never touched.
+  const clipboard = () => app.evaluate(() => globalThis.__viewdeckTestClipboard ?? '')
   await activeTab.getByText('shipped', { exact: true }).click()
   await page.keyboard.press(`${mod}+c`)
   await page.getByText('Copied cell').waitFor()
@@ -448,6 +451,15 @@ try {
   assert.ok((await clipboard()).includes(' one\n-------\n first\n(1 row)'), await clipboard())
   step('Run all runs every statement past a failure; Copy all copies queries + results (Markdown / text)')
 
+  const editorText = async () => (await q.locator('.monaco-editor .view-lines').first().innerText()).replace(/\u00a0/g, ' ')
+  // Monaco repaints its lines in pieces, so poll until the whole text is exactly what we expect.
+  const expectEditor = async (expected) => {
+    const norm = (t) => t.split('\n').map((l) => l.trimEnd()).join('\n').trim()
+    let text = ''
+    for (let i = 0; i < 50 && (text = norm(await editorText())) !== expected; i++) await page.waitForTimeout(100)
+    assert.equal(text, expected)
+  }
+
   // 4i3b2. SQL editor find & replace (VS Code style: ⌘F, the arrow opens Replace, ⌥⌘F opens both).
   await q.locator('.monaco-editor').first().click()
   await page.keyboard.press(`${mod}+f`)
@@ -460,7 +472,7 @@ try {
   await findWidget.getByRole('button', { name: /Replace All/ }).click()
   await page.keyboard.press('Escape')
   await findWidget.waitFor({ state: 'detached' }).catch(() => {})
-  assert.equal(await q.locator('.monaco-editor .view-lines').first().innerText().then((t) => (t.match(/SELECT/g) ?? []).length), 3)
+  await expectEditor("SELECT 'first' as one; SELECT * from no_such_table; SELECT 'third' as three")
   await q.locator('.monaco-editor').first().click()
   await page.keyboard.press(`${mod}+Alt+f`)
   await q.locator('.find-widget.visible.replaceToggled').waitFor()
@@ -469,11 +481,6 @@ try {
   step('SQL editor: Cmd+F find, arrow opens Replace, Replace All; Cmd+Alt+F opens find & replace')
 
   // 4i3b3. Tab default schema (unqualified names resolve there) + Format / Minify.
-  const editorText = async () => (await q.locator('.monaco-editor .view-lines').first().innerText()).replace(/\u00a0/g, ' ')
-  const waitEditor = async (test) => {
-    for (let i = 0; i < 50 && !test(await editorText()); i++) await page.waitForTimeout(100)
-    return editorText()
-  }
   await q.locator('.monaco-editor').first().click()
   await page.keyboard.press(`${mod}+a`)
   await page.keyboard.type('create schema if not exists e2e_side; create table if not exists e2e_side.widgets as select 7 as id')
@@ -490,13 +497,14 @@ try {
   await q.locator('[data-cell]').getByText('7', { exact: true }).waitFor()
   await q.getByRole('button', { name: /^Format/ }).click()
   await page.getByRole('menuitem', { name: /Format SQL/ }).click()
-  assert.deepEqual((await waitEditor((t) => t.includes('\nWHERE\n'))).split('\n').map((l) => l.trimEnd()), ['SELECT', '  id', 'FROM', '  widgets', 'WHERE', '  id > 0'])
+  const formatted = 'SELECT\n  id\nFROM\n  widgets\nWHERE\n  id > 0'
+  await expectEditor(formatted)
   await shot(page, '04i3b3-schema-format')
   await q.getByRole('button', { name: /^Format/ }).click()
   await page.getByRole('menuitem', { name: /Minify/ }).click()
-  assert.equal((await waitEditor((t) => !t.includes('\n'))).trim(), 'SELECT id FROM widgets WHERE id>0')
+  await expectEditor('SELECT id FROM widgets WHERE id>0')
   await page.keyboard.press(`${mod}+z`) // undo the minify
-  assert.ok((await waitEditor((t) => t.startsWith('SELECT\n'))).startsWith('SELECT\n'))
+  await expectEditor(formatted)
   await q.getByTestId('schema-picker').click()
   await page.getByRole('menuitem', { name: /Connection default/ }).click()
   await q.getByTestId('schema-picker').filter({ hasText: '(default)' }).waitFor()
@@ -535,6 +543,29 @@ try {
   await shot(page, '04i3c-find')
   await page.keyboard.press('Escape')
   step('result filter: live SQL WHERE on loaded rows, invalid input shows all rows; Cmd+F finds and cycles matches')
+
+  // 4i3d. Result views: Transposed (column names down, rows across), JSON, then back to Grid.
+  const views = q.getByRole('group', { name: 'Result view' })
+  await views.getByRole('button', { name: 'Transposed' }).click()
+  const tv = q.getByTestId('transposed-view')
+  await tv.waitFor()
+  assert.deepEqual(await tv.getByTestId('transposed-field').evaluateAll((els) => els.map((e) => e.getAttribute('data-field'))), ['id', 'status', 'amount'])
+  assert.deepEqual(await tv.locator('thead th').allInnerTexts(), ['Column', '1', '2', '3'])
+  assert.equal(await tv.locator('[data-tcell="1:1"]').innerText(), 'pending')
+  assert.equal(await tv.locator('[data-tcell="2:1"]').innerText(), '250')
+  assert.equal(await tv.locator('[data-tcell="1:2"]').innerText(), 'shipped')
+  await shot(page, '04i3d-transposed')
+  await views.getByRole('button', { name: 'JSON' }).click()
+  const jsonText = await q.getByTestId('json-view').innerText()
+  const expected = [{ id: 1, status: 'shipped', amount: 10 }, { id: 2, status: 'pending', amount: 250 }, { id: 3, status: 'shipped', amount: 40 }]
+  assert.deepEqual(JSON.parse(jsonText), expected)
+  await shot(page, '04i3d-json')
+  await q.getByRole('button', { name: 'Copy JSON' }).click()
+  await page.getByRole('status').getByText('Copied 3 rows as JSON').waitFor()
+  assert.deepEqual(JSON.parse(await clipboard()), expected)
+  await views.getByRole('button', { name: 'Grid' }).click()
+  await q.locator('[data-cell]').getByText('250', { exact: true }).waitFor()
+  step('result views: Transposed puts columns down and rows across; JSON shows and copies the rows; back to Grid')
 
   // 4i4. EXPLAIN plan tree; EXPLAIN ANALYZE of a DELETE asks first and is rolled back.
   await q.locator('.monaco-editor').first().click()

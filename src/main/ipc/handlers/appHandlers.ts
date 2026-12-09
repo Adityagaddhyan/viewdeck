@@ -43,6 +43,9 @@ export function registerAppHandlers(): void {
     if (typeof req?.text !== 'string' || req.text.length > 50_000_000) {
       throw new AppErrorException({ code: 'VALIDATION', message: 'Clipboard text must be a string under 50 MB' })
     }
-    clipboard.writeText(req.text)
+    // e2e runs copy into a private in-memory clipboard (read back by the test through the
+    // main process), never the user's real system clipboard.
+    if (process.env['VIEWDECK_E2E'] === '1') (globalThis as { __viewdeckTestClipboard?: string }).__viewdeckTestClipboard = req.text
+    else clipboard.writeText(req.text)
   })
 }

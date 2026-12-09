@@ -19,9 +19,14 @@ import { installCrashGuard } from './crashGuard'
  * Test isolation (used by e2e/): must run before app 'ready'.
  * VIEWDECK_USER_DATA: separate userData dir, so tests never touch real saved connections.
  * VIEWDECK_E2E=1:     Chromium mock keychain, so safeStorage never prompts the macOS Keychain.
+ * VIEWDECK_E2E_HIDDEN=1: never show the window, take focus or appear in the Dock (Playwright drives it
+ *                    over CDP), so `npm run test:e2e` doesn't take over the screen.
  */
 if (process.env['VIEWDECK_USER_DATA']) app.setPath('userData', process.env['VIEWDECK_USER_DATA'])
 if (process.env['VIEWDECK_E2E'] === '1') app.commandLine.appendSwitch('use-mock-keychain')
+const HIDDEN = process.env['VIEWDECK_E2E_HIDDEN'] === '1'
+// An accessory app has no Dock icon and never activates (steals focus) on its own.
+if (HIDDEN && process.platform === 'darwin') app.setActivationPolicy('accessory')
 
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -38,11 +43,13 @@ function createMainWindow(): BrowserWindow {
       // Security invariants: see AGENTS.md § Invariants. Do not relax these.
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // Hidden e2e runs: keep timers, animation frames and painting at full speed off screen.
+      backgroundThrottling: !HIDDEN
     }
   })
 
-  win.once('ready-to-show', () => win.show())
+  if (!HIDDEN) win.once('ready-to-show', () => win.show())
 
   // Electron shows no context menu by default. Give text fields and selected text
   // the standard one. Custom in-app menus (grid, sidebar, tabs) call

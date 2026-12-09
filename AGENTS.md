@@ -31,7 +31,7 @@ Deeper docs:
 | Typecheck main + preload + shared, and renderer + shared | `npm run typecheck` |
 | Unit tests (Vitest, plain Node; DB integration tests auto-skip) | `npm test` |
 | Postgres integration tests (starts a local TLS Postgres in `.pgtest/`, needs `brew install postgresql@18`) | `npm run test:integration` |
-| End-to-end smoke test (builds, starts test Postgres, drives the real Electron app with Playwright, screenshots in `e2e/.artifacts/`) | `npm run test:e2e` |
+| End-to-end smoke test (builds, starts test Postgres, drives the real Electron app with Playwright off screen, screenshots in `e2e/.artifacts/`; `E2E_SHOW=1` shows the window) | `npm run test:e2e` |
 | Record the README demo GIF `docs/images/demo.gif` (drives the built app against the test Postgres; needs ffmpeg) | `npm run demo:gif` |
 | Regenerate the lean Monaco entry (after upgrading monaco-editor) | `npm run gen:monaco` |
 | Re-render `resources/icon.png` from `icon.svg` (black and white app icon) | `npm run gen:icon` |
@@ -163,6 +163,8 @@ src/
                           (live client-side WHERE filter and ⌘F find over the loaded rows), ScriptOutputView (All tab
                           of a multi-statement run + Copy all), scriptOutput.ts (pure: psql-style
                           tables, Copy all as Markdown / text / JSON),
+                          resultViews.ts (pure: Grid / Transposed / JSON modes, transpose + caps) +
+                          TransposedView (column names down, rows across) + JsonResultView (rows as JSON),
                           monacoSetup.ts, monacoLean.ts (GENERATED).
     src/features/grid/    DataGrid (TanStack Table + Virtual), CellEditor, TableTab,
                           SqlDiffDrawer (Cmd+S), stagedChanges.ts (pure staged-edit model),

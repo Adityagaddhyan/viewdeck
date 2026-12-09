@@ -14,6 +14,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Spinner } from '@renderer/components/ui/primitives'
 import { asAppError, call } from '@renderer/lib/ipc'
 import { cn } from '@renderer/lib/utils'
+import { copyText } from '@renderer/lib/clipboard'
 
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
@@ -21,7 +22,7 @@ function CopyCommand({ command }: { command: string }) {
     <button
       className="group inline-flex max-w-full items-center gap-1.5 rounded bg-black/30 px-1.5 py-0.5 text-left font-mono text-[11px] text-red-50 hover:bg-black/50"
       onClick={() => {
-        void navigator.clipboard.writeText(command)
+        void copyText(command)
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
       }}

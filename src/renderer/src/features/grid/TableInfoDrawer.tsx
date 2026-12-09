@@ -13,6 +13,7 @@ import { Badge, Spinner } from '@renderer/components/ui/primitives'
 import { ErrorBanner } from '@renderer/components/ErrorBanner'
 import { asAppError, call } from '@renderer/lib/ipc'
 import { cn } from '@renderer/lib/utils'
+import { copyText } from '@renderer/lib/clipboard'
 
 const TABS = ['Overview', 'Indexes', 'Constraints', 'DDL'] as const
 type InfoTab = (typeof TABS)[number]
@@ -32,7 +33,7 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
     <button
       className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
       onClick={() => {
-        void navigator.clipboard.writeText(text)
+        void copyText(text)
         setDone(true)
         setTimeout(() => setDone(false), 1200)
       }}
