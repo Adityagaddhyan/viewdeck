@@ -163,8 +163,23 @@ export const SqlEditor = forwardRef<
     editor.addAction({
       id: 'viewdeck.palette',
       label: 'Command palette',
-      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK],
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP],
       run: () => actions.setPalette(true)
+    })
+    // Monaco binds these itself (insert line above, quick fix), so they never reach the
+    // window's global shortcuts. Claim them for Run all / Cancel; the active QueryTab acts.
+    editor.addAction({
+      id: 'viewdeck.runAll',
+      label: 'Run all statements',
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter],
+      contextMenuGroupId: 'navigation',
+      run: () => actions.dispatchTabCommand('runAll')
+    })
+    editor.addAction({
+      id: 'viewdeck.cancel',
+      label: 'Cancel running query',
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Period],
+      run: () => actions.dispatchTabCommand('cancelQuery')
     })
 
     /** The selection, else the statement at the cursor, with its range and document offset. */

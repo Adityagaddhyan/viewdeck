@@ -16,6 +16,7 @@ import { Spinner } from '@renderer/components/ui/primitives'
 import { ErrorBanner } from '@renderer/components/ErrorBanner'
 import { useHotkey } from '@renderer/lib/hotkeys'
 import { actions } from '@renderer/lib/store'
+import { useTabCommand } from '@renderer/lib/useTabCommand'
 import { useIsDark } from '@renderer/lib/theme'
 import { DiagramHover, type Hovered } from './DiagramHover'
 import { DiagramLegend } from './DiagramLegend'
@@ -31,6 +32,7 @@ const clusterColor = (i: number, label?: string): string => (label === 'Unconnec
 
 export function DiagramTab({ schema, active, focusRequest }: { schema: string; active: boolean; focusRequest?: { table: string; n: number } }) {
   const d = useSchemaDiagram(schema, active)
+  useTabCommand(active, (id) => id === 'refresh' && void d.refresh())
   const { model } = d
   const dark = useIsDark()
   const [nodes, setNodes] = useState<Node[]>([])

@@ -125,6 +125,10 @@ export function TableTab({
     seenCommand.current = tabCommand.n
     if (tabCommand.id === 'reviewChanges') openReview()
     if (tabCommand.id === 'focusFilter') filterRef.current?.focus()
+    if (tabCommand.id === 'refresh') {
+      if (count > 0) actions.showToast('Commit or discard staged changes before reloading.')
+      else void page.reload()
+    }
   }, [tabCommand, active]) // eslint-disable-line react-hooks/exhaustive-deps
   // FK navigation into an already-open tab re-filters it.
   useEffect(() => {

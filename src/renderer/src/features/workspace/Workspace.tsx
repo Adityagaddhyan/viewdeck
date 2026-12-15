@@ -16,6 +16,8 @@ import { hasStagedEdits, leaveSession } from '@renderer/lib/sessions'
 import { MOD_LABEL } from '@renderer/lib/hotkeys'
 import { actions, getState, useAppState } from '@renderer/lib/store'
 import { cn } from '@renderer/lib/utils'
+import { loadNumber, saveNumber } from '@renderer/lib/localPref'
+import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { paneOf } from '@renderer/lib/splitView'
 import { CompareRowsDialog } from '../grid/CompareRowsDialog'
 import { schemaCache } from '../editor/schemaCache'
@@ -28,12 +30,25 @@ import { ThemeMenu } from '../settings/ThemeMenu'
 import { SchemaExplorer } from './SchemaExplorer'
 import { StatusBar } from './StatusBar'
 
+/** Schema sidebar width in px: draggable, remembered, double-click resets. */
+const SIDEBAR_KEY = 'vd.sidebarWidth'
+const SIDEBAR_DEFAULT = 240
+const SIDEBAR_MIN = 160
+const SIDEBAR_MAX = 560
+
 export function Workspace() {
   const session = useAppState((s) => s.session)
   const tabs = useAppState((s) => s.tabs)
   const activeTabId = useAppState((s) => s.activeTabId)
   const reconnecting = useAppState((s) => s.reconnecting)
   const split = useAppState((s) => s.split)
+  const sidebarHidden = useAppState((s) => s.sidebarHidden)
+  const [sidebarWidth, setSidebarWidth] = useState(() => loadNumber(SIDEBAR_KEY, SIDEBAR_DEFAULT, SIDEBAR_MIN, SIDEBAR_MAX))
+  const resizeSidebar = (clientX: number): void => {
+    const w = Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, clientX)))
+    setSidebarWidth(w)
+    saveNumber(SIDEBAR_KEY, w)
+  }
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
   if (!session) return null
   schemaCache.use(session.id, session.connectionId)
@@ -59,7 +74,7 @@ export function Workspace() {
         {session.tunnelId && <Badge tone="blue">SSM tunnel</Badge>}
         <span className="text-[11px] text-muted-foreground">PostgreSQL {session.serverVersion}</span>
         <div className="ml-auto flex items-center gap-2 [-webkit-app-region:no-drag]">
-          <Button variant="outline" size="sm" onClick={() => actions.newQueryTab()} title={`New query tab (${MOD_LABEL}T)`}>
+          <Button variant="outline" size="sm" onClick={() => actions.newQueryTab()} title={`New query tab (${MOD_LABEL}N)`}>
             <SquarePen /> New query
           </Button>
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => actions.setPalette(true)} title="Command palette">
@@ -80,9 +95,14 @@ export function Workspace() {
         </div>
       )}
       <div className="flex min-h-0 flex-1">
-        <aside className="w-60 shrink-0 border-r bg-card/40">
-          <SchemaExplorer sessionId={session.id} />
-        </aside>
+        {!sidebarHidden && (
+          <>
+            <aside className="shrink-0 bg-card/40" style={{ width: sidebarWidth }} aria-label="Schema sidebar">
+              <SchemaExplorer sessionId={session.id} />
+            </aside>
+            <ResizeHandle axis="x" label="Resize sidebar" onDrag={resizeSidebar} onReset={() => (setSidebarWidth(SIDEBAR_DEFAULT), saveNumber(SIDEBAR_KEY, SIDEBAR_DEFAULT))} />
+          </>
+        )}
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-8 shrink-0 items-stretch overflow-x-auto border-b bg-card/40" role="tablist" aria-label="Open tabs">
             {tabs.map((t) => (

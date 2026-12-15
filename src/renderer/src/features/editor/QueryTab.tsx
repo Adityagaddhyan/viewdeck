@@ -8,6 +8,8 @@ import { ChevronDown, GitBranch, History, Play, Square, Star } from 'lucide-reac
 import type { ExplainResult, QueryResult } from '@shared/types/driver'
 import type { AppError } from '@shared/types/result'
 import { Button } from '@renderer/components/ui/button'
+import { ResizeHandle } from '@renderer/components/ui/resize-handle'
+import { loadNumber, saveNumber } from '@renderer/lib/localPref'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@renderer/components/ui/dropdown-menu'
 import { Spinner } from '@renderer/components/ui/primitives'
 import { asAppError, call } from '@renderer/lib/ipc'
@@ -27,6 +29,11 @@ import { findDangers, type Danger } from './dangerGuard'
 import type { ScriptStep } from './scriptOutput'
 import { splitStatements } from './statementAtCursor'
 
+const DEFAULT_SPLIT = 0.45
+const SPLIT_KEY = 'vd.querySplit'
+const loadSplit = (): number => loadNumber(SPLIT_KEY, DEFAULT_SPLIT, 0.08, 0.92)
+const saveSplit = (v: number): void => saveNumber(SPLIT_KEY, v)
+
 const DDL = /^\s*(create|alter|drop|truncate|comment)\b/i
 
 export function QueryTab({ tabId, initialSql, schema, active }: { tabId: string; initialSql: string; schema?: string; active: boolean }) {
@@ -40,7 +47,7 @@ export function QueryTab({ tabId, initialSql, schema, active }: { tabId: string;
   const [running, setRunning] = useState(false)
   const [plan, setPlan] = useState<ExplainResult | null>(null)
   const [explaining, setExplaining] = useState(false)
-  const [split, setSplit] = useState(0.45)
+  const [split, setSplit] = useState(loadSplit)
   const [panelOpen, setPanelOpen] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [starSql, setStarSql] = useState<string | null>(null)
@@ -69,6 +76,9 @@ export function QueryTab({ tabId, initialSql, schema, active }: { tabId: string;
     if (!active || !tabCommand || tabCommand.n === seenCommand.current) return
     seenCommand.current = tabCommand.n
     if (tabCommand.id === 'runStatement') editorRef.current?.runStatement()
+    // Run all and Re-run go through requestRun, so the danger guard still asks first (invariant 13).
+    if (tabCommand.id === 'runAll' && !running && sqlRef.current.trim()) requestRun(sqlRef.current, 0)
+    if (tabCommand.id === 'refresh' && !running && lastSqlRef.current.trim()) requestRun(lastSqlRef.current, lastOffsetRef.current)
     if (tabCommand.id === 'cancelQuery' && running) cancel()
   }, [tabCommand, active]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -196,17 +206,13 @@ export function QueryTab({ tabId, initialSql, schema, active }: { tabId: string;
     }
   }
 
-  const startDrag = (e: React.MouseEvent): void => {
-    e.preventDefault()
+  /** Editor / results divider. The ratio is remembered for new tabs too. */
+  const dragSplit = (clientY: number): void => {
     const box = containerRef.current?.getBoundingClientRect()
-    if (!box) return
-    const onMove = (ev: MouseEvent): void => setSplit(Math.min(0.85, Math.max(0.15, (ev.clientY - box.top) / box.height)))
-    const onUp = (): void => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
+    if (!box || box.height === 0) return
+    const next = Math.min(0.92, Math.max(0.08, (clientY - box.top) / box.height))
+    setSplit(next)
+    saveSplit(next)
   }
 
   return (
@@ -264,7 +270,7 @@ export function QueryTab({ tabId, initialSql, schema, active }: { tabId: string;
               onExplain={(sql, analyze) => requestExplain(sql, analyze)}
             />
           </div>
-          <div className="h-1 shrink-0 cursor-row-resize border-y bg-card hover:bg-sky-500/40" onMouseDown={startDrag} />
+          <ResizeHandle axis="y" label="Resize editor and results" onDrag={dragSplit} onReset={() => (setSplit(DEFAULT_SPLIT), saveSplit(DEFAULT_SPLIT))} />
           {plan && !error ? (
             <PlanView result={plan} onClose={() => setPlan(null)} />
           ) : (

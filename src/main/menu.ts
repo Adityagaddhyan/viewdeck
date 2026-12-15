@@ -1,8 +1,8 @@
 /**
  * Native application menu + app identity (name, About panel, dock icon).
  *
- * Menu items that mirror in-app shortcuts (Cmd+Enter, Cmd+S, Cmd+F, Cmd+K,
- * Cmd+T) use `registerAccelerator: false`: the shortcut is SHOWN in the menu but
+ * Menu items that mirror in-app shortcuts (Cmd+Enter, Cmd+S, Cmd+F, Cmd+K, Cmd+N,
+ * Cmd+R, Cmd+B…) use `registerAccelerator: false`: the shortcut is SHOWN in the menu but
  * not grabbed by it, so Monaco and the grid keep receiving those keys. Clicking
  * the item sends a `menu:command` push event that the renderer executes
  * (App.tsx → actions.dispatchCommand).
@@ -56,7 +56,8 @@ export function buildAppMenu(): Menu {
     {
       label: 'File',
       submenu: [
-        { id: 'newQueryTab', label: 'New Query Tab', ...shown('CmdOrCtrl+T'), click: send('newQueryTab') },
+        { id: 'newQueryTab', label: 'New Query Tab', ...shown('CmdOrCtrl+N'), click: send('newQueryTab') },
+        { id: 'reopenTab', label: 'Reopen Closed Tab', ...shown('CmdOrCtrl+Shift+T'), click: send('reopenTab') },
         { id: 'newConnection', label: 'New AWS Connection…', click: send('newConnection') },
         { type: 'separator' },
         // Cmd+W closes the active tab (renderer). With no tabs, it closes the window.
@@ -70,7 +71,9 @@ export function buildAppMenu(): Menu {
       label: 'Query',
       submenu: [
         { id: 'runStatement', label: 'Run Statement / Selection', ...shown('CmdOrCtrl+Enter'), click: send('runStatement') },
-        { id: 'cancelQuery', label: 'Cancel Running Query', click: send('cancelQuery') },
+        { id: 'runAll', label: 'Run All Statements', ...shown('CmdOrCtrl+Shift+Enter'), click: send('runAll') },
+        { id: 'refresh', label: 'Re-run Query / Reload Table', ...shown('CmdOrCtrl+R'), click: send('refresh') },
+        { id: 'cancelQuery', label: 'Cancel Running Query', ...shown('CmdOrCtrl+.'), click: send('cancelQuery') },
         { type: 'separator' },
         { id: 'reviewChanges', label: 'Review Staged Changes…', ...shown('CmdOrCtrl+S'), click: send('reviewChanges') },
         { id: 'focusFilter', label: 'Filter Rows…', ...shown('CmdOrCtrl+F'), click: send('focusFilter') }
@@ -80,18 +83,25 @@ export function buildAppMenu(): Menu {
       label: 'View',
       submenu: [
         { id: 'palette', label: 'Command Palette…', ...shown('CmdOrCtrl+K'), click: send('palette') },
-        { id: 'nextTab', label: 'Next Tab', ...shown('Ctrl+Tab'), click: send('nextTab') },
-        { id: 'prevTab', label: 'Previous Tab', ...shown('Ctrl+Shift+Tab'), click: send('prevTab') },
+        { id: 'toggleSidebar', label: 'Toggle Sidebar', ...shown('CmdOrCtrl+B'), click: send('toggleSidebar') },
+        { type: 'separator' },
+        { id: 'nextTab', label: 'Next Tab', ...shown('CmdOrCtrl+Shift+]'), click: send('nextTab') },
+        { id: 'prevTab', label: 'Previous Tab', ...shown('CmdOrCtrl+Shift+['), click: send('prevTab') },
         { type: 'separator' },
         { role: 'resetZoom' },
         { role: 'zoomIn' },
         { role: 'zoomOut' },
         { type: 'separator' },
         { role: 'togglefullscreen' },
-        ...(app.isPackaged ? [] : [{ type: 'separator' as const }, { role: 'reload' as const }, { role: 'toggleDevTools' as const }])
+        // Dev only. Not on Cmd+R, which is Re-run / Reload Table.
+        ...(app.isPackaged ? [] : [{ type: 'separator' as const }, { role: 'reload' as const, accelerator: 'CmdOrCtrl+Alt+R' }, { role: 'toggleDevTools' as const }])
       ]
     },
-    { role: 'windowMenu' }
+    { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [{ id: 'showShortcuts', label: 'Keyboard Shortcuts', ...shown('CmdOrCtrl+Shift+/'), click: send('showShortcuts') }]
+    }
   ]
   return Menu.buildFromTemplate(template)
 }

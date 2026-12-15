@@ -16,17 +16,20 @@ import { SettingsDialog } from '@renderer/features/settings/SettingsDialog'
 import { useApplyTheme } from '@renderer/lib/theme'
 import { checkForUpdatesNow } from '@renderer/lib/updates'
 import { UpdateBanner } from '@renderer/features/update/UpdateBanner'
+import { ShortcutsDialog } from '@renderer/features/help/ShortcutsDialog'
+import { useGlobalShortcuts } from '@renderer/lib/useGlobalShortcuts'
 
 /**
  * Top-level screen router (connections home → AWS wizard → workspace) plus
- * app-wide shortcuts: Cmd/Ctrl+K palette, Cmd/Ctrl+T new query tab.
- * Cmd/Ctrl+Enter lives in SqlEditor and Cmd/Ctrl+S in TableTab, scoped to the active tab.
+ * app-wide shortcuts (Cmd/Ctrl+K palette; the rest in `useGlobalShortcuts`, listed in
+ * `lib/shortcuts.ts`). Cmd/Ctrl+Enter lives in SqlEditor and Cmd/Ctrl+S in TableTab,
+ * scoped to the active tab.
  */
 export function App() {
   const screen = useAppState((s) => s.screen)
   const paletteOpen = useAppState((s) => s.paletteOpen)
   useHotkey('mod+k', () => actions.setPalette(!paletteOpen))
-  useHotkey('mod+t', () => actions.newQueryTab(), screen.name === 'workspace')
+  useGlobalShortcuts()
   // Browser-style tab cycling. Literal Ctrl on every platform (Cmd+Tab belongs to macOS).
   useHotkey('ctrl+tab', () => actions.cycleTab(1), screen.name === 'workspace')
   useHotkey('ctrl+shift+tab', () => actions.cycleTab(-1), screen.name === 'workspace')
@@ -60,6 +63,12 @@ export function App() {
             if (hasStagedEdits()) return actions.showToast('Commit or discard staged changes first.')
             if (session) return void leaveSession().then(() => setState({ screen: { name: 'aws-wizard' } }))
             return setState({ screen: { name: 'aws-wizard' } })
+          case 'reopenTab':
+            return inWorkspace ? actions.reopenClosedTab() : undefined
+          case 'toggleSidebar':
+            return actions.toggleSidebar()
+          case 'showShortcuts':
+            return actions.setShortcutsOpen(true)
           case 'checkForUpdates':
             return void checkForUpdatesNow()
           case 'disconnect':
@@ -93,6 +102,7 @@ export function App() {
       )}
       <CommandPalette />
       <SettingsDialog />
+      <ShortcutsDialog />
       <UpdateBanner />
       <Toaster />
     </ErrorBoundary>

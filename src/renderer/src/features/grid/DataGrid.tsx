@@ -172,11 +172,21 @@ export const DataGrid = memo(function DataGrid({ fields, rows, onEditCell, canEd
                   >
                     {flexRender(h.column.columnDef.header, h.getContext())}
                     {h.column.getCanResize() && (
+                      // 12px grab area centred on the column border (it overlaps the next header);
+                      // the 3px bar shows on hover. Double-click resets the width.
                       <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Resize column ${h.column.id}`}
+                        title="Drag to resize, double-click to reset"
                         onMouseDown={h.getResizeHandler()}
+                        onTouchStart={h.getResizeHandler()}
+                        onClick={(e) => e.stopPropagation()}
                         onDoubleClick={() => h.column.resetSize()}
-                        className={cn('absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-sky-500/60', h.column.getIsResizing() && 'bg-sky-500')}
-                      />
+                        className="group/rz absolute -right-1.5 top-0 z-10 flex h-full w-3 cursor-col-resize justify-center"
+                      >
+                        <span className={cn('h-full w-[3px] transition-colors group-hover/rz:bg-sky-500/70', h.column.getIsResizing() && 'bg-sky-500')} />
+                      </div>
                     )}
                   </div>
                 ))}

@@ -187,7 +187,7 @@ ViewDeck takes care of all of it.
 </tr>
 </table>
 
-**Keyboard-first throughout:** `⌘K` command palette · `⌘T` new tab · `⌘↵` run · `⌘E` explain · `⌘F` filter / find · `⌘S` review changes · `Ctrl+Tab` switch tabs. Light, dark or system theme.
+**Keyboard-first throughout:** `⌘K`/`⌘P` command palette · `⌘N` new tab · `⌘↵` run · `⇧⌘↵` run all · `⌘.` cancel · `⌘R` re-run · `⌘E` explain · `⌘F` filter / find · `⌘S` review changes · `⌘1…9` jump to tab · `⇧⌘T` reopen closed tab · `⌘B` sidebar · `⌘?` all shortcuts. Drag to resize the editor, results, sidebar and columns. Light, dark or system theme.
 
 ## 🎁 Free and open source
 

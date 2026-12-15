@@ -280,6 +280,11 @@ export type MenuCommand =
   | 'nextTab'
   | 'prevTab'
   | 'checkForUpdates'
+  | 'runAll'
+  | 'refresh'
+  | 'reopenTab'
+  | 'toggleSidebar'
+  | 'showShortcuts'
 
 export type IpcEventName = keyof IpcEvents
 

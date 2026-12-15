@@ -513,13 +513,20 @@ The RDS CA bundle (`resources/rds-global-bundle.pem`, from
 
 ## 8b. Native menu
 
-`src/main/menu.ts` installs ViewDeck / File / Edit / Query / View / Window menus and sets
-the app name, About panel and dev dock icon. Items mirroring in-app shortcuts (Cmd+Enter,
-Cmd+S, Cmd+F, Cmd+K, Cmd+T, Ctrl+Tab) use `registerAccelerator: false`. The shortcut is
-shown but not grabbed, so Monaco and the grid keep it. A click broadcasts `menu:command`.
-App.tsx handles global commands; tab-scoped ones (`runStatement`, `cancelQuery`,
-`reviewChanges`, `focusFilter`) go through `store.tabCommand` to the active tab. Cmd+W is a
-real accelerator: it closes the active tab, or the window when no tabs are left.
+`src/main/menu.ts` installs ViewDeck / File / Edit / Query / View / Window / Help menus and
+sets the app name, About panel and dev dock icon. Items mirroring in-app shortcuts (Cmd+Enter,
+Cmd+Shift+Enter, Cmd+R, Cmd+., Cmd+S, Cmd+F, Cmd+K, Cmd+N, Cmd+Shift+T, Cmd+B, Cmd+Shift+[ ],
+Cmd+?) use `registerAccelerator: false`. The shortcut is shown but not grabbed, so Monaco and
+the grid keep it. A click broadcasts `menu:command`. App.tsx handles global commands;
+tab-scoped ones (`runStatement`, `runAll`, `refresh`, `cancelQuery`, `reviewChanges`,
+`focusFilter`) go through `store.tabCommand` to the active tab (`useTabCommand`). The keys
+themselves are bound in `useGlobalShortcuts` (matched by `KeyboardEvent.code`); keys Monaco
+binds itself (Cmd+Shift+Enter, Cmd+.) are claimed with `addAction` in `SqlEditor`.
+`lib/shortcuts.ts` is the cheat-sheet list (`ShortcutsDialog`, Cmd+?). Cmd+W is a real
+accelerator: it closes the active tab, or the window when no tabs are left. The dev-only
+Reload moved to Cmd+Alt+R so Cmd+R stays Re-run / Reload Table. Resizable panes (editor /
+results divider, sidebar, result columns) use `ResizeHandle` and remember their size in
+localStorage (`localPref.ts`).
 
 ## 9. Module map
 

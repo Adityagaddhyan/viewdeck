@@ -131,6 +131,11 @@ src/
     src/lib/store.ts      Tiny external store: screen, session, tabs (useAppState selector hook).
     src/lib/useAsync.ts   Data-fetching hook with stale-response protection.
     src/lib/hotkeys.ts    useHotkey('mod+s', …): Cmd on macOS, Ctrl elsewhere.
+    src/lib/useGlobalShortcuts.ts  App-wide shortcuts by KeyboardEvent.code (⌘N, ⌘1…9, ⇧⌘T, ⇧⌘[ ], ⌘B, ⌘P,
+                          ⌘R, ⇧⌘↵, ⌘., ⌘?). lib/shortcuts.ts is the cheat-sheet list (keep it in sync).
+    src/lib/useTabCommand.ts  Run a menu/shortcut tab command (run, refresh, cancel…) in the active tab.
+    src/lib/localPref.ts  Per-viewer layout numbers in localStorage (divider ratio, sidebar width).
+    src/features/help/    ShortcutsDialog (⌘?, Help menu, ⌘K "Keyboard shortcuts").
     src/lib/theme.ts      useApplyTheme (html.dark ⇄ settings/system, live OS changes), useMonacoTheme, setTheme.
     src/features/settings/ SettingsDialog (⌘,), ThemeMenu (header Light / Dark / System picker).
     src/features/update/  UpdateBanner (bottom-right card: Update now → progress → Restart now / Later).
@@ -139,6 +144,7 @@ src/
     src/components/       ErrorBanner (renders AppError steps/command/docs + inline SSO sign-in & retry),
                           ErrorBoundary (render-crash fallback), EnvironmentBar, Toaster.
     src/components/ui/context-menu.tsx  Radix ContextMenu wrappers (all in-app right-click menus).
+    src/components/ui/resize-handle.tsx  Draggable pane divider (10px grab area, grip, double-click reset).
     src/lib/clipboard.ts  copyText(): clipboard via main (app:writeClipboard) + toast.
     src/lib/workspacePersistence.ts  Per-connection tabs / editor text / filters in prefs
                           (debounced, max 3 s, flushed before leave/switch/unload).
@@ -285,7 +291,16 @@ Path aliases: `@shared/*` → `src/shared/*` (all bundles), `@renderer/*` →
 | `Cmd/Ctrl+Enter` | Run the selection, or the statement at the cursor | `SqlEditor` (`addAction`) |
 | `Cmd/Ctrl+E` / `Cmd/Ctrl+Shift+E` | EXPLAIN / EXPLAIN ANALYZE (rolled back) the selection or statement at the cursor | `SqlEditor` (`addAction`) |
 | `Cmd/Ctrl+S` | Review staged grid changes (SQL diff drawer) | `TableTab` (`useHotkey`, active tab only) |
-| `Cmd/Ctrl+T` | New query tab | `App.tsx` |
+| `Cmd/Ctrl+N` (and `Cmd/Ctrl+T`) | New query tab | `useGlobalShortcuts` |
+| `Cmd/Ctrl+W` / `Cmd/Ctrl+Shift+T` | Close tab / reopen the last closed tab (with its SQL or filter) | menu / `useGlobalShortcuts` |
+| `Cmd/Ctrl+1…8`, `Cmd/Ctrl+9` | Go to tab 1–8, go to the last tab | `useGlobalShortcuts` |
+| `Cmd/Ctrl+Shift+]` / `[` | Next / previous tab | `useGlobalShortcuts` |
+| `Cmd/Ctrl+Shift+Enter` | Run all statements (through `requestRun`) | `useGlobalShortcuts` + `SqlEditor` (`addAction`, Monaco binds it) |
+| `Cmd/Ctrl+.` | Cancel the running query | `useGlobalShortcuts` + `SqlEditor` (`addAction`, Monaco's quick fix) |
+| `Cmd/Ctrl+R` | Re-run the last query (query tab), reload rows (table tab), refresh (diagram) | `useGlobalShortcuts` → tab command |
+| `Cmd/Ctrl+B` | Show / hide the schema sidebar | `useGlobalShortcuts` |
+| `Cmd/Ctrl+P` | Command palette (alias of `Cmd/Ctrl+K`) | `useGlobalShortcuts` + `SqlEditor` |
+| `Cmd/Ctrl+?` (Shift+/) | Keyboard shortcuts sheet | `useGlobalShortcuts` + Help menu |
 | `Cmd/Ctrl+F` | Table tab: focus the filter bar (`Enter` applies, `Esc` clears). Query tab: find in results (`Enter` / `Shift+Enter` next / previous, `Esc` clears); inside the SQL editor it is Monaco's VS Code-style Find (the arrow opens Replace; `Cmd/Ctrl+Alt+F` opens Find + Replace). Cell inspector: find in the value | `TableTab` / `QueryTab` (`useHotkey`, active tab only) |
 | `Shift+Alt+F` | Format the SQL (selection, or all); right-click also has Minify | Monaco format provider (`monacoSetup.ts`) |
 | `Cmd/Ctrl+,` | Settings | `App.tsx` + menu |

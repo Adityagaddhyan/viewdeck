@@ -299,6 +299,92 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n, before2)
   step('native menu: New Query Tab, Run Statement and Close Tab drive the app')
 
+  // 4f2b. Industry-standard shortcuts (⌘N, ⇧⌘↵, ⌘R, ⌘1/⌘9, ⇧⌘[ ], ⇧⌘T, ⌘B, ⌘?) and resizable panes.
+  const selectedTab = () => page.locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
+  const n0 = await tabCount()
+  await page.locator('[data-active="true"] .monaco-editor').first().click()
+  await page.keyboard.press(`${mod}+n`) // from inside Monaco
+  await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n + 1, n0)
+  const kq = page.locator('[data-active="true"]')
+  await kq.locator('.monaco-editor').first().click()
+  await page.keyboard.type("select 'k1' as one;\nselect 'k2' as two")
+  await page.keyboard.press(`${mod}+Shift+Enter`) // Run all (Monaco would insert a line above)
+  await kq.getByTestId('script-output').getByText('k2', { exact: true }).waitFor()
+  await kq.getByTestId('script-output').getByText('k1', { exact: true }).waitFor()
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.type('select clock_timestamp()::text as t')
+  await page.keyboard.press(`${mod}+Enter`)
+  const t1 = await kq.locator('[data-cell="0:0"]').innerText()
+  await kq.locator('[data-cell="0:0"]').click() // focus the grid, then ⌘R re-runs
+  await page.keyboard.press(`${mod}+r`)
+  await page.waitForFunction((prev) => document.querySelector('[data-active="true"] [data-cell="0:0"]')?.textContent !== prev, t1)
+  step('⌘N opens a query tab from the editor; ⇧⌘↵ runs all statements; ⌘R re-runs the last query')
+
+  const titles = await page.locator('[role="tab"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  await page.keyboard.press(`${mod}+1`)
+  assert.equal(await selectedTab(), titles[0])
+  await page.keyboard.press(`${mod}+9`)
+  assert.equal(await selectedTab(), titles[titles.length - 1])
+  await page.keyboard.press(`${mod}+Shift+BracketLeft`)
+  assert.equal(await selectedTab(), titles[titles.length - 2])
+  await page.keyboard.press(`${mod}+Shift+BracketRight`)
+  assert.equal(await selectedTab(), titles[titles.length - 1])
+  await clickMenu('closeTab')
+  await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n - 1, titles.length)
+  await page.keyboard.press(`${mod}+Shift+t`)
+  await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n, titles.length)
+  assert.equal(await selectedTab(), titles[titles.length - 1])
+  await page.locator('[data-active="true"] .monaco-editor').first().getByText('clock_timestamp').waitFor() // SQL came back too
+  step('⌘1 / ⌘9 / ⇧⌘[ ] switch tabs; ⇧⌘T reopens a closed tab with its SQL')
+
+  const sidebar = page.getByRole('complementary', { name: 'Schema sidebar' })
+  await page.keyboard.press(`${mod}+b`)
+  await sidebar.waitFor({ state: 'detached' })
+  await page.keyboard.press(`${mod}+b`)
+  await sidebar.waitFor()
+  await page.keyboard.press(`${mod}+Shift+Slash`)
+  const sheet = page.getByRole('dialog')
+  await sheet.getByText('Keyboard shortcuts').first().waitFor()
+  await sheet.getByText('Reopen closed tab').waitFor()
+  await shot(page, '04f2b-shortcuts')
+  await page.keyboard.press('Escape')
+  await sheet.waitFor({ state: 'detached' })
+  step('⌘B hides and shows the sidebar; ⌘? opens the keyboard shortcuts sheet')
+
+  // Resizing: editor/results divider, a result column, and the sidebar (each with a wide grab area).
+  const dragBy = async (handle, dx, dy) => {
+    const b = await handle.boundingBox()
+    const x = b.x + b.width / 2, y = b.y + b.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, { steps: 6 })
+    await page.mouse.up()
+  }
+  const kq2 = page.locator('[data-active="true"]')
+  await kq2.locator('.monaco-editor').first().click()
+  await page.keyboard.press(`${mod}+Enter`) // the reopened tab has no results yet
+  await kq2.locator('[data-cell="0:0"]').waitFor()
+  const editorH = async () => (await kq2.locator('.monaco-editor').first().boundingBox()).height
+  const h0 = await editorH()
+  await dragBy(kq2.getByRole('separator', { name: 'Resize editor and results' }), 0, 120)
+  assert.ok((await editorH()) > h0 + 80, 'divider drag grows the editor')
+  await kq2.getByRole('separator', { name: 'Resize editor and results' }).dblclick()
+  assert.ok(Math.abs((await editorH()) - h0) < 20, 'double-click resets the divider')
+  const colW = async () => (await kq2.locator('[data-cell="0:0"]').boundingBox()).width
+  const w0 = await colW()
+  await dragBy(kq2.getByRole('separator', { name: /^Resize column/ }).first(), 90, 0)
+  assert.ok((await colW()) > w0 + 60, 'column edge drag widens the column')
+  const asideW = async () => (await sidebar.boundingBox()).width
+  const a0 = await asideW()
+  await dragBy(page.getByRole('separator', { name: 'Resize sidebar' }), 80, 0)
+  assert.ok((await asideW()) > a0 + 50, 'sidebar edge drag widens the sidebar')
+  await page.getByRole('separator', { name: 'Resize sidebar' }).dblclick()
+  assert.ok(Math.abs((await asideW()) - a0) < 4, 'double-click resets the sidebar')
+  await shot(page, '04f2b-resized')
+  step('drag to resize editor/results, result columns and the sidebar; double-click resets')
+  await clickMenu('closeTab') // leave the tabs as the next steps expect
+  await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n, n0)
+
   // 4f3. Settings (menu → Settings…): light theme applies app-wide, then back to dark.
   await clickMenu('settings')
   await page.getByLabel('Theme', { exact: true }).selectOption('light')

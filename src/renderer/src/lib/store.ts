@@ -36,6 +36,9 @@ export type Tab =
       focusRequest?: { table: string; n: number }
     }
 
+/** Commands the active tab acts on (menu items and shortcuts that depend on the tab kind). */
+export type TabCommandId = 'runStatement' | 'runAll' | 'cancelQuery' | 'reviewChanges' | 'focusFilter' | 'refresh'
+
 export type Screen = { name: 'home' } | { name: 'aws-wizard' } | { name: 'workspace' }
 
 export interface AppState {
@@ -54,7 +57,11 @@ export interface AppState {
   /** Table tabs holding staged (uncommitted) edits. Switching connection asks first. */
   dirtyTabs: string[]
   /** Last tab-scoped menu command (run, review…); the active tab acts on it. `n` makes repeats distinct. */
-  tabCommand: { id: 'runStatement' | 'cancelQuery' | 'reviewChanges' | 'focusFilter'; n: number } | null
+  tabCommand: { id: TabCommandId; n: number } | null
+  /** Schema sidebar hidden (Cmd/Ctrl+B). */
+  sidebarHidden: boolean
+  /** Keyboard shortcuts cheat sheet (Cmd/Ctrl+?) visibility. */
+  shortcutsOpen: boolean
   /** Settings dialog visibility. */
   settingsOpen: boolean
   /** App settings (loaded at start from main via settings:get). */
@@ -69,10 +76,18 @@ export interface AppState {
   compare: { a: RowSnapshot; b: RowSnapshot } | null
 }
 
-const initial: AppState = { screen: { name: 'home' }, session: null, tabs: [], activeTabId: null, notice: null, paletteOpen: false, schemaVersion: 0, toast: null, dirtyTabs: [], tabCommand: null, settingsOpen: false, settings: DEFAULT_SETTINGS, reconnecting: null, split: null, pinnedRow: null, compare: null }
+const initial: AppState = { screen: { name: 'home' }, session: null, tabs: [], activeTabId: null, notice: null, paletteOpen: false, schemaVersion: 0, toast: null, dirtyTabs: [], tabCommand: null, sidebarHidden: false, shortcutsOpen: false, settingsOpen: false, settings: DEFAULT_SETTINGS, reconnecting: null, split: null, pinnedRow: null, compare: null }
 
 let state = initial
 const listeners = new Set<() => void>()
+
+/** Recently closed tabs for "Reopen Closed Tab" (newest last). Cleared with the session. */
+const closedTabs: Tab[] = []
+const MAX_CLOSED = 20
+function rememberClosed(tabs: Tab[]): void {
+  closedTabs.push(...tabs)
+  closedTabs.splice(0, Math.max(0, closedTabs.length - MAX_CLOSED))
+}
 
 export function getState(): AppState {
   return state
@@ -130,6 +145,7 @@ export const actions = {
     }
   },
   endSession(notice: string | null = null): void {
+    closedTabs.length = 0
     setState({ session: null, screen: { name: 'home' }, tabs: [], activeTabId: null, notice, dirtyTabs: [], split: null, compare: null })
   },
   updateSession(session: SessionInfo): void {
@@ -187,12 +203,14 @@ export const actions = {
     if (next) setState({ activeTabId: next.id })
   },
   closeOtherTabs(id: string): void {
+    rememberClosed(state.tabs.filter((t) => t.id !== id))
     setState((s) => ({ tabs: s.tabs.filter((t) => t.id === id), activeTabId: id }))
   },
   closeAllTabs(): void {
+    rememberClosed(state.tabs)
     setState({ tabs: [], activeTabId: null })
   },
-  dispatchTabCommand(id: NonNullable<AppState['tabCommand']>['id']): void {
+  dispatchTabCommand(id: TabCommandId): void {
     setState({ tabCommand: { id, n: Date.now() } })
   },
   setSettings(settings: AppSettings): void {
@@ -239,12 +257,30 @@ export const actions = {
   },
   closeTab(id: string): void {
     actions.setTabDirty(id, false)
+    rememberClosed(state.tabs.filter((t) => t.id === id))
     setState((s) => {
       const idx = s.tabs.findIndex((t) => t.id === id)
       const tabs = s.tabs.filter((t) => t.id !== id)
       const activeTabId = s.activeTabId === id ? (tabs[Math.max(0, idx - 1)]?.id ?? null) : s.activeTabId
       return { tabs, activeTabId }
     })
+  },
+  /** Cmd/Ctrl+Shift+T: brings back the most recently closed tab (query text and filters included). */
+  reopenClosedTab(): void {
+    const tab = closedTabs.pop()
+    if (tab) setState((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }))
+  },
+  /** Cmd/Ctrl+1…8 select that tab; 9 selects the last one (as in browsers). */
+  activateTabAt(n: number): void {
+    const { tabs } = state
+    const tab = n >= 9 ? tabs[tabs.length - 1] : tabs[n - 1]
+    if (tab) setState({ activeTabId: tab.id })
+  },
+  toggleSidebar(): void {
+    setState((s) => ({ sidebarHidden: !s.sidebarHidden }))
+  },
+  setShortcutsOpen(open: boolean): void {
+    setState({ shortcutsOpen: open })
   },
   /** Sets a query tab's default schema (undefined = connection default). */
   setQuerySchema(id: string, schema: string | undefined): void {

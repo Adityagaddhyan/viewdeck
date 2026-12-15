@@ -42,7 +42,9 @@ export async function buildPaletteItems(mod: string): Promise<PaletteItem[]> {
   const items: PaletteItem[] = []
 
   if (session) {
-    items.push({ id: 'a:new-tab', group: 'Actions', label: 'New query tab', shortcut: `${mod}T`, run: () => actions.newQueryTab() })
+    items.push({ id: 'a:new-tab', group: 'Actions', label: 'New query tab', shortcut: `${mod}N`, run: () => actions.newQueryTab() })
+    items.push({ id: 'a:reopen-tab', group: 'Actions', label: 'Reopen closed tab', shortcut: `${mod}⇧T`, run: () => actions.reopenClosedTab() })
+    items.push({ id: 'a:sidebar', group: 'Actions', label: 'Toggle sidebar', shortcut: `${mod}B`, run: () => actions.toggleSidebar() })
     if (!session.readOnly) {
       items.push({
         id: 'a:lock',
@@ -76,6 +78,7 @@ export async function buildPaletteItems(mod: string): Promise<PaletteItem[]> {
   for (const [mode, label] of [['light', 'Light'], ['dark', 'Dark'], ['system', 'System (follow macOS)']] as const) {
     if (mode !== theme) items.push({ id: `a:theme-${mode}`, group: 'Actions', label: `Theme: ${label}`, searchText: `theme appearance mode ${label}`, run: () => void setTheme(mode) })
   }
+  items.push({ id: 'a:shortcuts', group: 'Actions', label: 'Keyboard shortcuts', searchText: 'keyboard shortcuts hotkeys keys help cheat sheet', shortcut: `${mod}?`, run: () => actions.setShortcutsOpen(true) })
   items.push({ id: 'a:aws', group: 'Actions', label: 'New AWS connection…', run: () => setState({ screen: { name: 'aws-wizard' }, notice: null }) })
 
   const [conns, history, tables, starred] = await Promise.all([
