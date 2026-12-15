@@ -1,5 +1,5 @@
 /**
- * App-wide keyboard shortcuts (the industry-standard set: ⌘N, ⌘1…9, ⇧⌘T, ⇧⌘[ ], ⌘B,
+ * App-wide keyboard shortcuts (the industry-standard set: ⌘N, ⌘1…9, ⇧⌘T, ⇧⌘[ ], ⌘B, ⇧⌘A activity monitor,
  * ⌘P, ⌘R, ⇧⌘↵, ⌘., ⌘?). Matched on `KeyboardEvent.code` where Shift changes `key`
  * (`[` → `{`, `/` → `?`), so they work on every keyboard layout.
  *
@@ -27,6 +27,7 @@ const BINDINGS: Binding[] = [
   { code: 'BracketRight', shift: true, workspace: true, run: () => actions.cycleTab(1) },
   { code: 'BracketLeft', shift: true, workspace: true, run: () => actions.cycleTab(-1) },
   { code: 'KeyB', workspace: true, run: () => actions.toggleSidebar() },
+  { code: 'KeyA', shift: true, workspace: true, run: () => actions.openActivity() },
   { code: 'KeyP', run: () => actions.setPalette(!getState().paletteOpen) },
   { code: 'KeyR', workspace: true, run: tab('refresh') },
   { code: 'Enter', shift: true, workspace: true, run: tab('runAll') },

@@ -64,6 +64,7 @@ src/
     types/aws.ts          AWS DTOs: AwsProfile, SsoStatus, RdsDatabase, TunnelTarget, TunnelInfo.
     types/connection.ts   SavedConnection (route + auth, no secrets), SessionInfo, QueryHistoryEntry.
     types/diagram.ts      SchemaGraph DTOs for the ER diagram (tables, keys, FKs both directions).
+    types/activity.ts     Activity monitor DTOs: sessions, server numbers, unused indexes, table health.
   main/                   Electron main process (Node). All privileged work lives here.
     index.ts              App lifecycle, BrowserWindow, security flags, quit hooks.
     menu.ts               Native menu + app identity. Mirrored shortcuts use registerAccelerator:false
@@ -114,6 +115,7 @@ src/
     drivers/postgres/schemaObjects.ts   Functions / sequences / types + their CREATE definitions.
     drivers/postgres/explain.ts         EXPLAIN (FORMAT JSON) as a named statement; ANALYZE in BEGIN … ROLLBACK.
     drivers/postgres/schemaGraph.ts     One schema's tables/columns/keys/FKs (4 catalog queries) for the ER diagram.
+    drivers/postgres/activity.ts        pg_stat_activity / pg_stat_user_* reads + pg_cancel/terminate_backend (activity monitor).
     db/SessionManager.ts       Live sessions: driver + tunnel paired lifecycle.
     db/resolveConnection.ts    SavedConnection → DriverConnectionConfig (+ opens tunnel).
     store/LocalStore.ts        node:sqlite at <userData>/viewdeck.sqlite + migrations.
@@ -192,6 +194,9 @@ src/
                           DiagramHover, DiagramSidebar (search, relate, clusters, hubs), useSchemaDiagram
                           (cache → fetch → model → layout), diagramLayout.ts + layout.worker.ts (ELK in a
                           Web Worker), diagramCache.ts (graph + layout + dragged positions per connection).
+    src/features/activity/ Activity monitor tab (⇧⌘A): ActivityTab (polling, summary strip, Cancel / Kill with
+                          confirm), ActivitySessions, ActivityBlocking (lock chains), ActivityHealth (unused
+                          indexes, table vacuum health), activityModel.ts (pure: status, summary, chains, hints).
     src/lib/utils.ts      cn() helper.
     src/styles/globals.css Tailwind v4 + theme tokens (CSS variables, dark default).
 resources/                Bundled static assets: rds-global-bundle.pem (AWS RDS CA, all regions),
@@ -299,6 +304,7 @@ Path aliases: `@shared/*` → `src/shared/*` (all bundles), `@renderer/*` →
 | `Cmd/Ctrl+.` | Cancel the running query | `useGlobalShortcuts` + `SqlEditor` (`addAction`, Monaco's quick fix) |
 | `Cmd/Ctrl+R` | Re-run the last query (query tab), reload rows (table tab), refresh (diagram) | `useGlobalShortcuts` → tab command |
 | `Cmd/Ctrl+B` | Show / hide the schema sidebar | `useGlobalShortcuts` |
+| `Cmd/Ctrl+Shift+A` | Activity monitor (running queries, locks, index & table health) | `useGlobalShortcuts` + View menu |
 | `Cmd/Ctrl+P` | Command palette (alias of `Cmd/Ctrl+K`) | `useGlobalShortcuts` + `SqlEditor` |
 | `Cmd/Ctrl+?` (Shift+/) | Keyboard shortcuts sheet | `useGlobalShortcuts` + Help menu |
 | `Cmd/Ctrl+F` | Table tab: focus the filter bar (`Enter` applies, `Esc` clears). Query tab: find in results (`Enter` / `Shift+Enter` next / previous, `Esc` clears); inside the SQL editor it is Monaco's VS Code-style Find (the arrow opens Replace; `Cmd/Ctrl+Alt+F` opens Find + Replace). Cell inspector: find in the value | `TableTab` / `QueryTab` (`useHotkey`, active tab only) |

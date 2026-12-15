@@ -5,7 +5,7 @@
  * text, results and staged edits survive tab switches.
  */
 import { useState } from 'react'
-import { Code2, Columns2, Network, Plus, Power, RefreshCw, Search, SquarePen, Table2, X } from 'lucide-react'
+import { Activity, Code2, Columns2, Network, Plus, Power, RefreshCw, Search, SquarePen, Table2, X } from 'lucide-react'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@renderer/components/ui/context-menu'
 import { ENV_COLORS } from '@shared/environment'
 import { Button } from '@renderer/components/ui/button'
@@ -24,6 +24,7 @@ import { schemaCache } from '../editor/schemaCache'
 import { QueryTab } from '../editor/QueryTab'
 import { TableTab } from '../grid/TableTab'
 import { DiagramTab } from '../diagram/DiagramTab'
+import { ActivityTab } from '../activity/ActivityTab'
 import { ConnectionSwitcher } from './ConnectionSwitcher'
 import { ReadOnlyToggle } from './ReadOnlyToggle'
 import { ThemeMenu } from '../settings/ThemeMenu'
@@ -80,6 +81,9 @@ export function Workspace() {
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => actions.setPalette(true)} title="Command palette">
             <Search /> Jump to… <kbd className="text-[10px] opacity-70">{MOD_LABEL}K</kbd>
           </Button>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => actions.openActivity()} title={`Activity monitor: running queries, locks, index & table health (${MOD_LABEL}⇧A)`}>
+            <Activity /> Activity
+          </Button>
           <ReadOnlyToggle />
           <ThemeMenu />
           <Button variant="ghost" size="sm" onClick={disconnect} title="Disconnect">
@@ -119,7 +123,7 @@ export function Workspace() {
                 onClick={() => actions.activateTab(t.id)}
                 onAuxClick={(e) => e.button === 1 && actions.closeTab(t.id)}
               >
-                {t.kind === 'query' ? <Code2 className="size-3 shrink-0" /> : t.kind === 'diagram' ? <Network className="size-3 shrink-0" /> : <Table2 className="size-3 shrink-0" />}
+                {t.kind === 'query' ? <Code2 className="size-3 shrink-0" /> : t.kind === 'diagram' ? <Network className="size-3 shrink-0" /> : t.kind === 'activity' ? <Activity className="size-3 shrink-0" /> : <Table2 className="size-3 shrink-0" />}
                 <span className="truncate">{t.title}</span>
                 {paneOf(split, t.id) && <Columns2 className="size-3 shrink-0 text-sky-400" aria-label={`In split view (${paneOf(split, t.id)})`} />}
                 <button
@@ -199,6 +203,8 @@ export function Workspace() {
                   <QueryTab tabId={t.id} initialSql={t.sql} schema={t.schema} active={t.id === activeTabId} />
                 ) : t.kind === 'diagram' ? (
                   <DiagramTab schema={t.schema} active={t.id === activeTabId} focusRequest={t.focusRequest} />
+                ) : t.kind === 'activity' ? (
+                  <ActivityTab active={t.id === activeTabId} />
                 ) : (
                   <TableTab tabId={t.id} schema={t.schema} table={t.table} active={t.id === activeTabId} infoRequest={t.infoRequest} filterRequest={t.filterRequest} />
                 )}

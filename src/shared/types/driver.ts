@@ -15,6 +15,7 @@
 
 /** Registered engine identifiers. Extend this union when adding a driver. */
 import type { SchemaGraph } from './diagram'
+import type { ActivitySnapshot, BackendSignal, DbHealth } from './activity'
 
 export type DatabaseEngine = 'postgres'
 
@@ -32,6 +33,8 @@ export interface DriverCapabilities {
   supportsCancel: boolean
   /** `getSchemaGraph` returns tables + foreign keys for the ER diagram. */
   supportsSchemaGraph: boolean
+  /** Activity monitor: `getActivity`, `getDbHealth` and `signalBackend` work. */
+  supportsActivity: boolean
 }
 
 /** How the driver authenticates. Resolved in main, never sent with secrets to the renderer. */
@@ -323,4 +326,13 @@ export interface DatabaseDriver {
   previewChanges(changeset: StagedChangeset): PreparedStatement[]
   /** Runs the changeset in one transaction. Rolls back everything on any failure. */
   commitChanges(changeset: StagedChangeset): Promise<CommitResult>
+  /** Sessions, waits and locks right now, plus server numbers (activity monitor, polled). */
+  getActivity(): Promise<ActivitySnapshot>
+  /** Unused indexes and per-table vacuum / dead-row health (on demand). */
+  getDbHealth(): Promise<DbHealth>
+  /**
+   * Cancels a backend's running query or terminates its connection. Returns false
+   * when the server says the pid no longer exists. Permission errors surface as AppErrors.
+   */
+  signalBackend(pid: number, signal: BackendSignal): Promise<boolean>
 }

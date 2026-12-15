@@ -14,6 +14,7 @@ export interface SavedWorkspace {
     | { kind: 'query'; title: string; sql: string; schema?: string }
     | { kind: 'table'; title: string; schema: string; table: string; where?: string; orderBy?: string }
     | { kind: 'diagram'; title: string; schema: string }
+    | { kind: 'activity'; title: string }
   >
 }
 
@@ -30,7 +31,9 @@ export function serializeWorkspace(tabs: Tab[], activeTabId: string | null): Sav
         ? { kind: 'query', title: t.title, sql: t.sql.slice(0, MAX_SQL), ...(t.schema ? { schema: t.schema } : {}) }
         : t.kind === 'diagram'
           ? { kind: 'diagram', title: t.title, schema: t.schema }
-          : { kind: 'table', title: t.title, schema: t.schema, table: t.table, where: t.savedFilter?.where || undefined, orderBy: t.savedFilter?.orderBy || undefined }
+          : t.kind === 'activity'
+            ? { kind: 'activity', title: t.title }
+            : { kind: 'table', title: t.title, schema: t.schema, table: t.table, where: t.savedFilter?.where || undefined, orderBy: t.savedFilter?.orderBy || undefined }
     )
   }
 }
@@ -44,7 +47,9 @@ export function restoreWorkspace(saved: unknown, newId: () => string): { tabs: T
       ? { id: newId(), kind: 'query', title: t.title, sql: t.sql ?? '', ...(typeof t.schema === 'string' && t.schema ? { schema: t.schema } : {}) }
       : t.kind === 'diagram'
         ? { id: newId(), kind: 'diagram', title: t.title, schema: t.schema }
-        : {
+        : t.kind === 'activity'
+          ? { id: newId(), kind: 'activity', title: t.title }
+          : {
           id: newId(),
           kind: 'table',
           title: t.title,

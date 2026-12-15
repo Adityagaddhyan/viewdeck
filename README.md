@@ -185,9 +185,22 @@ ViewDeck takes care of all of it.
 
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top">
+
+### 📈 See what the server is doing
+- **Activity monitor** (`⇧⌘A`): running queries with live durations, idle-in-transaction
+  sessions, connection count, cache hit ratio, refreshed every couple of seconds
+- **Lock chains**: who is blocking whom, with one-click **Cancel** or **Kill** (Kill on prod
+  asks you to type the database name)
+- **Unused indexes** (with the `DROP INDEX CONCURRENTLY` opened for review) and **table
+  health**: dead rows, last vacuum / analyze, tables that are mostly sequentially scanned
+
+</td>
+</tr>
 </table>
 
-**Keyboard-first throughout:** `⌘K`/`⌘P` command palette · `⌘N` new tab · `⌘↵` run · `⇧⌘↵` run all · `⌘.` cancel · `⌘R` re-run · `⌘E` explain · `⌘F` filter / find · `⌘S` review changes · `⌘1…9` jump to tab · `⇧⌘T` reopen closed tab · `⌘B` sidebar · `⌘?` all shortcuts. Drag to resize the editor, results, sidebar and columns. Light, dark or system theme.
+**Keyboard-first throughout:** `⌘K`/`⌘P` command palette · `⌘N` new tab · `⌘↵` run · `⇧⌘↵` run all · `⌘.` cancel · `⌘R` re-run · `⌘E` explain · `⌘F` filter / find · `⌘S` review changes · `⌘1…9` jump to tab · `⇧⌘T` reopen closed tab · `⌘B` sidebar · `⇧⌘A` activity monitor · `⌘?` all shortcuts. Drag to resize the editor, results, sidebar and columns. Light, dark or system theme.
 
 ## 🎁 Free and open source
 

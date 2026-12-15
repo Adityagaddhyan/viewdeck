@@ -22,3 +22,11 @@ export function requirePort(value: unknown): number {
   }
   return value
 }
+
+/** A server process id (pid): a positive 32-bit integer. */
+export function requirePid(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+    throw new AppErrorException({ code: 'VALIDATION', message: 'pid must be a positive integer' })
+  }
+  return value
+}

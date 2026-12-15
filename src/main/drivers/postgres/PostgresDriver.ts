@@ -13,7 +13,9 @@
  * the setting back (or `BEGIN READ WRITE`) is rejected before it is sent.
  */
 import { loadSchemaGraph } from './schemaGraph'
+import { loadActivity, loadDbHealth, signal } from './activity'
 import type { SchemaGraph } from '@shared/types/diagram'
+import type { ActivitySnapshot, BackendSignal, DbHealth } from '@shared/types/activity'
 import pg from 'pg'
 import type {
   CellValue,
@@ -88,7 +90,8 @@ export class PostgresDriver implements DatabaseDriver {
     supportsReadOnlySession: true,
     supportsExplain: true,
     supportsCancel: true,
-    supportsSchemaGraph: true
+    supportsSchemaGraph: true,
+    supportsActivity: true
   }
 
   private pool: PgPoolLike | null = null
@@ -270,6 +273,18 @@ export class PostgresDriver implements DatabaseDriver {
 
   async getSchemaGraph(schema: string): Promise<SchemaGraph> {
     return this.withClient((c) => loadSchemaGraph(c, schema))
+  }
+
+  async getActivity(): Promise<ActivitySnapshot> {
+    return this.withClient((c) => loadActivity(c))
+  }
+
+  async getDbHealth(): Promise<DbHealth> {
+    return this.withClient((c) => loadDbHealth(c))
+  }
+
+  async signalBackend(pid: number, sig: BackendSignal): Promise<boolean> {
+    return this.withClient((c) => signal(c, pid, sig))
   }
 
   async getTableDetails(schema: string, table: string): Promise<TableDetails> {

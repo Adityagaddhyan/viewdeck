@@ -385,6 +385,52 @@ try {
   await clickMenu('closeTab') // leave the tabs as the next steps expect
   await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n, n0)
 
+  // 4f2c. Activity monitor: live sessions, cancel a slow query, kill a lock blocker, unused indexes.
+  const extra = () => { const c = new pg.Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: PASSWORD, database: 'postgres', ssl: { rejectUnauthorized: false }, application_name: 'e2e-app' }); c.on('error', () => {}); return c }
+  const sleeper = extra(), holder = extra(), waiter = extra()
+  await Promise.all([sleeper.connect(), holder.connect(), waiter.connect()])
+  const pidOf = async (c) => (await c.query('SELECT pg_backend_pid() AS p')).rows[0].p
+  const sleeperPid = await pidOf(sleeper)
+  const sleeping = sleeper.query('SELECT pg_sleep(60) /* e2e-sleeper */').then(() => 'finished', (e) => e.message)
+  await page.keyboard.press(`${mod}+Shift+a`)
+  const act = page.locator('[data-active="true"]').getByTestId('activity-tab')
+  await act.getByTestId('activity-summary').getByText('Connections').waitFor()
+  const sleeperRow = act.locator(`tr[data-pid="${sleeperPid}"]`)
+  await sleeperRow.getByText('e2e-sleeper').waitFor()
+  await shot(page, '04f2c-activity')
+  await sleeperRow.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel query' }).click()
+  assert.match(await sleeping, /cancel/i)
+  await page.getByRole('status').getByText(`Cancelled the query of ${sleeperPid}`).waitFor()
+  step('⇧⌘A opens the activity monitor; a slow query from another app shows live and Cancel stops it')
+
+  const holderPid = await pidOf(holder)
+  await holder.query('BEGIN; LOCK TABLE e2e_lines IN ACCESS EXCLUSIVE MODE')
+  const waiting = waiter.query('SELECT count(*)::int AS n FROM e2e_lines')
+  await act.getByTestId('activity-summary').getByRole('button', { name: /Waiting on locks\s*1/ }).click() // jumps to Blocking
+  const chain = act.getByTestId('activity-blocking')
+  await chain.getByText('blocking 1').waitFor()
+  await shot(page, '04f2c-blocking')
+  await chain.locator('li').filter({ hasText: String(holderPid) }).getByRole('button', { name: 'Kill' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Kill session' }).click()
+  assert.ok(Number.isInteger((await waiting).rows[0].n), 'killing the blocker lets the waiting query finish')
+  await act.getByText('No session is waiting on a lock right now.').waitFor()
+  step('Blocking view shows the lock chain; Kill on the blocker frees the waiting query')
+
+  await db.query('CREATE INDEX IF NOT EXISTS e2e_lines_qty_idx ON e2e_lines (qty)')
+  await act.getByRole('button', { name: 'Indexes & tables' }).click()
+  await act.getByTestId('table-health').getByText('public.e2e_orders').waitFor()
+  const unusedRow = act.getByTestId('unused-indexes').locator('tr').filter({ hasText: 'e2e_lines_qty_idx' })
+  await unusedRow.getByTitle('Open DROP INDEX in a query tab (not run)').click()
+  await page.locator('[data-active="true"] .monaco-editor').first().getByText('CONCURRENTLY').waitFor()
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = 'e2e_lines_qty_idx'")).rows[0].n, 1, 'DROP is only opened, never run')
+  await clickMenu('closeTab') // the DROP query tab
+  await clickMenu('closeTab') // the Activity tab
+  await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length === n, n0)
+  await db.query('DROP INDEX e2e_lines_qty_idx')
+  await Promise.all([sleeper.end(), waiter.end(), holder.end().catch(() => {})])
+  step('Indexes & tables lists table health and unused indexes; DROP INDEX opens for review, not run')
+
   // 4f3. Settings (menu → Settings…): light theme applies app-wide, then back to dark.
   await clickMenu('settings')
   await page.getByLabel('Theme', { exact: true }).selectOption('light')

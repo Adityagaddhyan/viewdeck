@@ -63,6 +63,16 @@ export function toPgAppError(err: unknown, ctx: PgErrorContext): AppError {
             detail: message
           }
         : { code: 'DB_QUERY_FAILED', message: 'Query cancelled.', detail: message }
+    case '42501':
+      return {
+        code: 'DB_QUERY_FAILED',
+        message,
+        // pg_cancel_backend / pg_terminate_backend: "permission denied to cancel query" / "terminate process".
+        hint: /cancel query|terminate process|signal|backend/i.test(`${message} ${detail ?? ''}`)
+          ? 'Your database user may only cancel or end its own sessions. Ending other users\' sessions needs the pg_signal_backend role (or superuser).'
+          : 'Your database user lacks permission for this. Ask for a GRANT, or use a role that has it.',
+        detail
+      }
     case '3D000':
       return { code: 'DB_CONNECTION_FAILED', message, hint: 'Check the database name.' }
     case 'ECONNREFUSED':

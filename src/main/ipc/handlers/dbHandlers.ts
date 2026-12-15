@@ -3,7 +3,7 @@ import type { SavedConnection } from '@shared/types/connection'
 import { AppErrorException } from '../toAppError'
 import { getServices } from '../../services'
 import { registerHandler } from '../registry'
-import { requireString } from '../validate'
+import { requireString, requirePid } from '../validate'
 import { optionalSchema, requireChangeset, requireConnectionInput, requireParams } from '../validateDb'
 import { MAX_FILTER_LENGTH } from '../../drivers/postgres/browseSql'
 
@@ -88,6 +88,13 @@ export function registerDbHandlers(): void {
     s.sessions.driver(sid(req)).getPrimaryKeys(requireString(req?.schema, 'schema'), requireString(req?.table, 'table'))
   )
   registerHandler('db:getSchemaSnapshot', (req) => s.sessions.driver(sid(req)).getSchemaSnapshot())
+  registerHandler('db:getActivity', (req) => s.sessions.driver(sid(req)).getActivity())
+  registerHandler('db:getDbHealth', (req) => s.sessions.driver(sid(req)).getDbHealth())
+  registerHandler('db:signalBackend', async (req) => {
+    const signal = req?.signal
+    if (signal !== 'cancel' && signal !== 'terminate') throw new AppErrorException({ code: 'VALIDATION', message: 'signal must be cancel or terminate' })
+    return { ok: await s.sessions.driver(sid(req)).signalBackend(requirePid(req?.pid), signal) }
+  })
   registerHandler('db:getSchemaGraph', (req) => s.sessions.driver(sid(req)).getSchemaGraph(requireString(req?.schema, 'schema')))
   registerHandler('db:getTableDetails', (req) =>
     s.sessions.driver(sid(req)).getTableDetails(requireString(req?.schema, 'schema'), requireString(req?.table, 'table'))

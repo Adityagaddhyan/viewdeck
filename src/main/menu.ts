@@ -84,6 +84,7 @@ export function buildAppMenu(): Menu {
       submenu: [
         { id: 'palette', label: 'Command Palette…', ...shown('CmdOrCtrl+K'), click: send('palette') },
         { id: 'toggleSidebar', label: 'Toggle Sidebar', ...shown('CmdOrCtrl+B'), click: send('toggleSidebar') },
+        { id: 'openActivity', label: 'Activity Monitor', ...shown('CmdOrCtrl+Shift+A'), click: send('openActivity') },
         { type: 'separator' },
         { id: 'nextTab', label: 'Next Tab', ...shown('CmdOrCtrl+Shift+]'), click: send('nextTab') },
         { id: 'prevTab', label: 'Previous Tab', ...shown('CmdOrCtrl+Shift+['), click: send('prevTab') },

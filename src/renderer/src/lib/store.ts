@@ -35,6 +35,7 @@ export type Tab =
       /** Ask the diagram to focus this table (`n` makes repeats distinct). */
       focusRequest?: { table: string; n: number }
     }
+  | { id: string; kind: 'activity'; title: string }
 
 /** Commands the active tab acts on (menu items and shortcuts that depend on the tab kind). */
 export type TabCommandId = 'runStatement' | 'runAll' | 'cancelQuery' | 'reviewChanges' | 'focusFilter' | 'refresh'
@@ -177,6 +178,13 @@ export const actions = {
       }))
     }
     const tab: Tab = { id: newTabId(), kind: 'diagram', title: `${schema} diagram`, schema, focusRequest }
+    setState((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }))
+  },
+  /** Opens (or switches to) the activity monitor tab (one per session). */
+  openActivity(): void {
+    const existing = state.tabs.find((t) => t.kind === 'activity')
+    if (existing) return setState({ activeTabId: existing.id })
+    const tab: Tab = { id: newTabId(), kind: 'activity', title: 'Activity' }
     setState((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }))
   },
   newQueryTab(sql = ''): void {

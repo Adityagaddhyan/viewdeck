@@ -44,6 +44,7 @@ export async function buildPaletteItems(mod: string): Promise<PaletteItem[]> {
   if (session) {
     items.push({ id: 'a:new-tab', group: 'Actions', label: 'New query tab', shortcut: `${mod}N`, run: () => actions.newQueryTab() })
     items.push({ id: 'a:reopen-tab', group: 'Actions', label: 'Reopen closed tab', shortcut: `${mod}⇧T`, run: () => actions.reopenClosedTab() })
+    items.push({ id: 'a:activity', group: 'Actions', label: 'Activity monitor', searchText: 'activity monitor sessions running queries locks blocking kill cancel pg_stat_activity unused indexes vacuum bloat health', shortcut: `${mod}⇧A`, run: () => actions.openActivity() })
     items.push({ id: 'a:sidebar', group: 'Actions', label: 'Toggle sidebar', shortcut: `${mod}B`, run: () => actions.toggleSidebar() })
     if (!session.readOnly) {
       items.push({

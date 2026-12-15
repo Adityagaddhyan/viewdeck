@@ -20,6 +20,7 @@ export const SHORTCUT_GROUPS: Array<{ title: string; items: Shortcut[] }> = [
       { keys: '⌘K', action: 'Command palette: tables, queries, connections, actions' },
       { keys: '⌘P', action: 'Command palette (quick open)' },
       { keys: '⌘B', action: 'Show / hide the schema sidebar' },
+      { keys: '⇧⌘A', action: 'Activity monitor: running queries, locks, index & table health' },
       { keys: '⌘,', action: 'Settings' },
       { keys: '⌘?', action: 'Keyboard shortcuts' }
     ]

@@ -92,6 +92,9 @@ sequenceDiagram
 | `app:closeWindow` | `void` | `void` | `appHandlers.ts` (Cmd+W with no tabs left) |
 | `app:saveFile` | `{ defaultName, content }` | `{ path \| null }` | `appHandlers.ts` → native Save dialog (`VIEWDECK_E2E_SAVE_DIR` bypasses it in e2e) |
 | `db:getSchemaGraph` | `{ sessionId, schema }` | `SchemaGraph` | `dbHandlers.ts` → `PostgresDriver.getSchemaGraph` → `schemaGraph.ts` (tables, columns, PK/unique keys, FKs in and out of the schema) |
+| `db:getActivity` | `{ sessionId }` | `ActivitySnapshot` | `PostgresDriver.getActivity` → `activity.ts` (pg_stat_activity with server-side durations and `pg_blocking_pids`, server numbers). Polled by the Activity tab |
+| `db:getDbHealth` | `{ sessionId }` | `DbHealth` | `activity.ts`: never-scanned non-unique indexes, per-table dead rows / vacuum / analyze / scans, stats reset time |
+| `db:signalBackend` | `{ sessionId, pid, signal: 'cancel' \| 'terminate' }` | `{ ok }` | `pg_cancel_backend` / `pg_terminate_backend` (pid validated). `ok: false` = already gone; 42501 → AppError with a pg_signal_backend hint |
 | `update:getStatus` | – | `UpdateStatus` | `updateHandlers.ts` → `UpdateService.current` |
 | `update:check` | – | `UpdateStatus` | `UpdateService.check()`: GitHub Releases latest vs `app.getVersion()` |
 | `update:download` | – | `UpdateStatus` | `UpdateService.download()` → `UpdateInstaller.prepare()` (download, SHA-256, `ditto`, `codesign`, bundle id/version) |
@@ -408,6 +411,17 @@ flowchart TD
   LIMIT 100`, count, info, copy name), tabs (close / close others / close all / duplicate),
   saved connections, and the native Cut/Copy/Paste menu on text fields (main `context-menu`
   handler). Sidebar tables are draggable into Monaco (`text/plain` = qualified name).
+- **Activity monitor:** `ActivityTab` (tab kind `activity`, one per session; ⇧⌘A, View menu,
+  ⌘K, header button). Polls `db:getActivity` every 1–10 s while visible (pauses when hidden,
+  paused, or after an error). Runs on a pool client, so it works while the editor's console
+  query is stuck. Durations come from the server clock. `activityModel.ts` (pure, tested)
+  ranks sessions (waiting on a lock → active → idle in transaction → idle), flags long
+  queries (30 s amber, 5 min red) and long idle transactions, and builds blocking chains from
+  `pg_blocking_pids` (roots = blockers that aren't blocked; cycle-safe). Cancel / Kill ask
+  first through `ConfirmDialog`; Kill on prod or an unknown environment needs the database
+  name typed. They are plain SELECTs, so they work in a read-only session. The Indexes &
+  tables view (`db:getDbHealth`) lists unused indexes (with a replica caveat: counts are
+  per server) and opens `DROP INDEX CONCURRENTLY` in a query tab, never runs it.
 - **ER diagram:** `DiagramTab` (tab kind `diagram`, opened from the sidebar schema row, a
   table's "Show in diagram" or ⌘K "Diagram: <schema>"). `db:getSchemaGraph` returns one
   schema plus external FK endpoints in four catalog queries. `graphModel.ts` (pure, tested)

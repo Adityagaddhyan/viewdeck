@@ -12,6 +12,7 @@
  * Adding a channel: add it to `IpcContract`, register a handler in
  * `src/main/ipc/handlers/`, and record it in ARCHITECTURE.md § IPC channels.
  */
+import type { ActivitySnapshot, BackendSignal, DbHealth } from './types/activity'
 import type { UpdateStatus } from './update'
 import type { SchemaGraph } from './types/diagram'
 import type { IpcResult } from './types/result'
@@ -152,6 +153,12 @@ export interface IpcContract {
   'db:getSchemaSnapshot': { request: SessionReq; response: SchemaSnapshot }
   /** One schema's tables, columns, keys and foreign keys (both directions) for the ER diagram. */
   'db:getSchemaGraph': { request: SessionReq<{ schema: string }>; response: SchemaGraph }
+  /** Activity monitor: sessions, waits, locks and server numbers (polled every few seconds). */
+  'db:getActivity': { request: SessionReq; response: ActivitySnapshot }
+  /** Activity monitor: unused indexes and table vacuum / dead-row health (on demand). */
+  'db:getDbHealth': { request: SessionReq; response: DbHealth }
+  /** Cancel a backend's query or terminate its connection. `ok: false` = pid already gone. */
+  'db:signalBackend': { request: SessionReq<{ pid: number; signal: BackendSignal }>; response: { ok: boolean } }
   /** Table info panel: DDL, indexes, constraints, referencing FKs, triggers, stats. */
   'db:getTableDetails': { request: SessionReq<{ schema: string; table: string }>; response: TableDetails }
   /** Functions, sequences and user types in a schema (sidebar). */
@@ -226,6 +233,9 @@ export const IPC_CHANNELS = [
   'db:getPrimaryKeys',
   'db:getSchemaSnapshot',
   'db:getSchemaGraph',
+  'db:getActivity',
+  'db:getDbHealth',
+  'db:signalBackend',
   'db:getTableDetails',
   'db:listSchemaObjects',
   'db:getObjectDefinition',
@@ -285,6 +295,7 @@ export type MenuCommand =
   | 'reopenTab'
   | 'toggleSidebar'
   | 'showShortcuts'
+  | 'openActivity'
 
 export type IpcEventName = keyof IpcEvents
 

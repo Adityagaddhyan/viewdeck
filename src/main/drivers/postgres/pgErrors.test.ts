@@ -21,6 +21,13 @@ describe('toPgAppError', () => {
     const sso = new AppErrorException({ code: 'AWS_SSO_EXPIRED', message: 'expired', context: { profile: 'p' } })
     expect(toPgAppError(sso, ctx)).toMatchObject({ code: 'AWS_SSO_EXPIRED', context: { profile: 'p' } })
   })
+  it('explains permission errors when ending another role\'s session', () => {
+    const e = toPgAppError(Object.assign(new Error('permission denied to cancel query'), { code: '42501', detail: 'Only roles with privileges of the role whose process is being terminated or with privileges of the "pg_signal_backend" role may cancel this process.' }), ctx)
+    expect(e.code).toBe('DB_QUERY_FAILED')
+    expect(e.hint).toMatch(/pg_signal_backend/)
+    const other = toPgAppError(Object.assign(new Error('permission denied for table orders'), { code: '42501' }), ctx)
+    expect(other.hint).toMatch(/lacks permission/)
+  })
   it('carries the SQL error position for editor underlining', () => {
     const e = toPgAppError(Object.assign(new Error('relation "ordrs" does not exist'), { code: '42P01', position: '15' }), ctx)
     expect(e.context).toEqual({ position: 15 })

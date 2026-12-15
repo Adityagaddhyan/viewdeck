@@ -24,6 +24,12 @@ describe('workspace persistence', () => {
     expect(restored?.tabs[1]).toMatchObject({ id: 'new-2', kind: 'table', filterRequest: { where: "status = 'paid'", orderBy: '"id" DESC' } })
   })
 
+  it('keeps diagram and activity monitor tabs', () => {
+    const tabs: Tab[] = [{ id: 'a', kind: 'activity', title: 'Activity' }, { id: 'd', kind: 'diagram', title: 'shop diagram', schema: 'shop' }]
+    const restored = restoreWorkspace(JSON.parse(JSON.stringify(serializeWorkspace(tabs, 'a'))), () => 'x')
+    expect(restored?.tabs).toEqual([{ id: 'x', kind: 'activity', title: 'Activity' }, { id: 'x', kind: 'diagram', title: 'shop diagram', schema: 'shop' }])
+  })
+
   it('ignores missing or foreign data', () => {
     expect(restoreWorkspace(null, () => 'x')).toBeNull()
     expect(restoreWorkspace({ v: 9 }, () => 'x')).toBeNull()

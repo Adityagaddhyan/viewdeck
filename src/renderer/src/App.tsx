@@ -67,6 +67,8 @@ export function App() {
             return inWorkspace ? actions.reopenClosedTab() : undefined
           case 'toggleSidebar':
             return actions.toggleSidebar()
+          case 'openActivity':
+            return inWorkspace ? actions.openActivity() : undefined
           case 'showShortcuts':
             return actions.setShortcutsOpen(true)
           case 'checkForUpdates':

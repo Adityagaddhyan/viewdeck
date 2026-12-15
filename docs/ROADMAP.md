@@ -191,6 +191,10 @@ Legend: **P0** = devs hit this daily, **P1** = high-value polish, **P2** = nice 
 
 ## Done (recent, for context)
 
+- [x] **Activity monitor** (`⇧⌘A`): live sessions with server-side durations, lock chains
+  (`pg_blocking_pids`) with Cancel / Kill (typed confirm on prod), unused indexes with a
+  reviewable `DROP INDEX CONCURRENTLY`, and table vacuum health.
+
 - [x] Direct route for private RDS over VPN/peering (ADR-004).
 - [x] Table filter bar: raw `WHERE` / `ORDER BY`, Cmd+F, contained SQL (`browseSql.ts`).
 - [x] Table info panel (ⓘ): stats, indexes (size, scans, unused), constraints, referencing
